@@ -70,7 +70,7 @@ const effectClips = {
   'hit-light':{file:'map-hit-1', volume:.9},
   'hit-light-2':{file:'map-hit-2', volume:.9},
   'hit-heavy':{file:'map-hit-heavy', volume:.85},
-  'villain-exit':{file:'map-exit', volume:.5},
+  'villain-exit':{file:'map-exit', volume:.47},
   'villain-appear':{file:'map-appear', volume:.5},
   'hurt-bump':{file:'map-bump', volume:.75},
   'victory-jingle':{file:'map-victory', volume:.5},
