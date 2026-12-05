@@ -1,5 +1,6 @@
 // CC0 source audio and license are bundled in /assets/audio/CREDITS.md.
 import {setMusicMaster, duckMusic} from './music.js';
+import {setLevel, releaseGain} from './media-gain.js';
 const players = new Map();
 // Audio preferences are independent from student progress and BGM preferences.
 const effectsKey = 'moving-geovalley-effects-volume';
@@ -33,7 +34,7 @@ export function setEffectsVolume(value) {
 const voiceGain = src => /\/voices\/(el|norm|villain)\//.test(src) ? .75 : 1;
 export function setVoiceVolume(value) {
   voiceLevel = clampVolume(value); saveVolume(voiceKey, voiceLevel);
-  if (voice) voice.volume = voiceGain(voice.src) * voiceLevel / 100;
+  if (voice) setLevel(voice, voiceGain(voice.src) * voiceLevel / 100);
   if (!voiceLevel) stopVoice();
 }
 const fieldSounds = {
@@ -54,7 +55,7 @@ const effectClips = {
   good:{file:'good', volume:.31, streak:true},
   coin:{file:'coin', volume:.29, streak:true},  // 배지·메달 줍기
   pickup:{file:'lift', volume:.42},
-  retry:{file:'retry', volume:.5},              // 다시 해 보기 (내려가지 않는 톡톡)
+  retry:{file:'wrong', volume:.32},             // 틀렸어, 다시 해 보자: 부드럽게 내려가는 두 음 (AUDIO-FIX-20261206, 정답음과 ±2 LU)
   hint:{file:'twinkle', volume:.24},
   observe:{file:'capture', volume:.22},
   alert:{file:'alert', volume:.36},
@@ -189,7 +190,7 @@ function endVoice() {
   if (previous) {
     previous.onended = null; previous.onerror = null;
     previous.onplaying = previous.onpause = previous.onwaiting = previous.onemptied = null;
-    previous.pause(); previous.currentTime = 0;
+    previous.pause(); previous.currentTime = 0; releaseGain(previous);
   }
   refreshEffectLevels();
   release?.();
@@ -203,7 +204,7 @@ export function playVoice(file, {onState, reaction = false} = {}) {
   const clip = new Audio('/assets/voices/'+file);
   voice = clip; releaseVoiceMusic = release; voiceState = onState; voiceReaction = reaction;
   refreshEffectLevels();
-  clip.volume = voiceGain(clip.src) * voiceLevel / 100;
+  setLevel(clip, voiceGain(clip.src) * voiceLevel / 100); // a Web Audio gain where there is one, so iPad follows the slider too
   const finish = () => { if (voice === clip) endVoice(); };
   clip.onended = finish;
   clip.onerror = finish;

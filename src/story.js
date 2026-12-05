@@ -1,6 +1,7 @@
 import {scoreFilm} from './music.js';
 import {icon} from './ui.js';
 import {voiceVolume} from './sound.js';
+import {setLevel,releaseGain} from './media-gain.js';
 
 const films={
  intro:{title:'강가에 남은 단서',chapter:'탐험의 시작',theme:'main',next:'물길 탐험 시작',duration:17.252,cues:[
@@ -40,7 +41,7 @@ export function openStory(kind,{onFinish,replay=false,soundOn,toggleSound}){
  const releaseScore=scoreFilm(video,film.theme,replay,voiceVolume);
  function finish(advance){
   if(closed)return;closed=true;dismiss=undefined;events.abort();clearTimeout(idle);
-  video.pause();releaseScore();video.removeAttribute('src');video.load();
+  video.pause();releaseScore();releaseGain(video);video.removeAttribute('src');video.load();
   dialog.close();dialog.remove();if(previous?.isConnected)previous.focus({preventScroll:true});
   if(advance)onFinish?.();
  }
@@ -59,8 +60,8 @@ export function openStory(kind,{onFinish,replay=false,soundOn,toggleSound}){
  }
  function shown(){if(burned||closed||!hint.hidden)return;burned=true;refresh();wake();}
  function volume(){
-  // Voice 0 silences River's narration mixed into the film. iOS ignores element volume, so mute the element too.
-  video.muted=!soundOn()||voiceVolume()===0;video.volume=voiceVolume()/100;
+  // Voice 0 silences River's narration mixed into the film. The level goes through a Web Audio gain where there is one (iPad ignores element volume); muted stays as the backstop.
+  video.muted=!soundOn()||voiceVolume()===0;setLevel(video,voiceVolume()/100);
   sound.innerHTML=icon(soundOn()?'sound':'mute',21);
   sound.setAttribute('aria-label',soundOn()?'전체 소리 끄기':'전체 소리 켜기');sound.setAttribute('aria-pressed',String(soundOn()));
  }

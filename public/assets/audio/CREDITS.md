@@ -67,7 +67,8 @@
 | good.mp3 | place, good | 맞는 자리에 놓기, 안전 약속 읽기 |
 | coin.mp3 | coin | 대피길 안전 발자국 배지 줍기 |
 | lift.mp3 | pickup | 물건 집어 들기 |
-| retry.mp3 | retry | 틀린 자리·헛방·현장 작전 다시 해 보기 |
+| wrong.mp3 | retry | 틀린 자리·헛방·현장 작전 다시 해 보기 (2026-12-06부터. 미→도로 부드럽게 내려가는 두 음) |
+| retry.mp3 | (기록용) | 2026-12-05까지 쓴 같은 높이 '톡톡'. earshot에서 성공 차임과 구별이 약해 `wrong.mp3`로 바꿈 |
 | twinkle.mp3 | hint | 힌트 열기 |
 | capture.mp3 | observe | 관찰 증거 기록 |
 | alert.mp3 | alert | 대피길 여진 경고 |

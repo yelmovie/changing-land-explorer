@@ -1,6 +1,6 @@
 // 지오밸리 성취 효과음을 코드로 합성해 public/assets/audio/에 MP3로 쓴다.
 // 녹음·외부 샘플 없이 계산만 쓰므로 프로젝트 자체 제작물이다. 다시 만들기: node scripts/make-sfx.mjs
-// 모든 성공 소리는 C장조로 위로 올라가고, 다시 해 보기 소리는 같은 높이로 짧게 두드려 실패처럼 들리지 않게 한다.
+// 모든 성공 소리는 C장조로 위로 올라간다. 오답(wrong)은 부드럽게 내려가는 두 음으로 성공음과 바로 구별되게 한다.
 import {execFileSync} from 'node:child_process';
 import {mkdirSync, writeFileSync, rmSync} from 'node:fs';
 import path from 'node:path';
@@ -33,6 +33,14 @@ function pop(out, t0, f0, f1, dur, amp) {
   for (let i = 0; i < len; i++) {
     const k = i / len; ph += 2 * Math.PI * f0 * Math.pow(f1 / f0, k) / SR;
     out[s0 + i] += amp * Math.min(1, i / (SR * .003)) * (1 - k) ** 2 * Math.sin(ph);
+  }
+}
+// 부드러운 사인 음: 앞 60%는 높이를 지키고 끝 40%만 f1까지 살짝 내려간다(오답 '다시 해 보자').
+function sigh(out, t0, f0, f1, dur, amp, warm = .35) {
+  const s0 = Math.round(t0 * SR), len = Math.min(out.length - s0, Math.round(dur * SR)); let ph = 0;
+  for (let i = 0; i < len; i++) {
+    const k = i / len, f = k < .6 ? f0 : f0 * Math.pow(f1 / f0, (k - .6) / .4); ph += 2 * Math.PI * f / SR;
+    out[s0 + i] += amp * Math.min(1, i / (SR * .015)) * Math.exp(-k * 2.2) * (Math.sin(ph) + warm * Math.sin(2 * ph) + .08 * Math.sin(3 * ph));
   }
 }
 // 감쇠하는 잡음. lp(0~1)가 작을수록 둔하고, hp=true면 높은 쪽만 남긴다.
@@ -77,6 +85,9 @@ const SOUNDS = {
   lift: [.16, 0, o => { pop(o, 0, 380, 760, .09, .8); }],
   // 다시 해 보기: 같은 높이로 '톡톡'. 내려가지 않아 실패처럼 들리지 않는다.
   retry: [.38, .08, o => { wood(o, 0, 640, .8); wood(o, .11, 640, .6); }],
+  // 오답 '틀렸어, 다시 해 보자'(AUDIO-FIX-20261206): 미→도로 내려가고 끝이 라까지 살짝 처지는 부드러운 두 음.
+  // retry.mp3(같은 높이 톡톡)는 earshot에서 '성공 차임'과 구별이 약해(z 2.35 대 1.98) 이 소리로 바꿨다.
+  wrong: [.65, .1, o => { sigh(o, 0, 329.63, 320, .2, .6); sigh(o, .21, 261.63, 220, .36, .65); }],
   // 장소를 마치고 도구 받기: 빠른 오름 + 큰 화음
   reward: [1.6, .25, o => {
     [N.C5, N.E5, N.G5, N.C6].forEach((f, i) => { marimba(o, i * .06, f, .5); glock(o, i * .06, f, .25); });
@@ -122,7 +133,10 @@ const SOUNDS = {
 
 const root = path.resolve(import.meta.dirname, '..'), work = path.join(root, '.work', 'sfx-build'), outDir = path.join(root, 'public', 'assets', 'audio');
 mkdirSync(work, {recursive: true});
+// 이름을 주면 그 소리만 만든다(node scripts/make-sfx.mjs wrong). 이미 쓰는 다른 파일은 다시 쓰지 않는다.
+const only = process.argv.slice(2).filter(a => !a.startsWith('--'));
 for (const [name, [sec, wet, draw]] of Object.entries(SOUNDS)) {
+  if (only.length && !only.includes(name)) continue;
   seed = [...name].reduce((s, c) => s * 31 + c.charCodeAt(0), 7) % 2147483647 || 1;
   const dry = new Float32Array(Math.ceil(sec * SR)); draw(dry);
   const mix = wet ? reverb(dry, wet) : dry;
