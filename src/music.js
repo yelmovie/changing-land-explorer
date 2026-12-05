@@ -1,11 +1,13 @@
 // One music player follows the game or the visible film. Effects keep their own voice.
 const tracks={main:'/assets/audio/main-theme.mp3',final:'/assets/audio/final-theme.mp3'};
 const volumeKey='moving-geovalley-music-volume';
-// Spoken lines turn the music down instead of stopping it; a film with its own narrator gets a little more room.
-const DUCK=.25,FILM=.45,FADE_MS=180;
-let volume=30;
+// AUDIO-MIX-STANDARD-20261205 (earshot measured): main theme -16.4 LUFS, final -18.1, River's lines -15.9 at play level.
+// Default 50 puts the main theme 6.5 LU under the lines; activity screens 7.9; under a line, a narrated film or a concept film 9.0.
+// The 24 s final theme is quieter in the file, so it gets a little gain to sit with the main theme.
+const DUCK=.75,FILM=.75,ACTIVITY=.85,AFTER_FINAL=.85,FADE_MS=250,TRACK_GAIN={main:1,final:1.12};
+let volume=50;
 try{const saved=localStorage.getItem(volumeKey);if(saved!==null&&Number.isFinite(Number(saved)))volume=Math.min(100,Math.max(0,Number(saved)));}catch{}
-let player,loaded,scene='main',film,seekTo=null,unlocked=false,master=true;
+let player,loaded,scene='main',focus=false,film,seekTo=null,unlocked=false,master=true;
 // Every reason to stay quiet (a voice line, an open concept film) holds its own tag; the music returns only when all are gone.
 const ducks=new Set();
 // The map finale dialog borrows the player for the final theme. That theme is 24 s and plays once,
@@ -21,7 +23,8 @@ export function setMusicVolume(value){
  sync();
 }
 export function setMusicMaster(on){master=on;sync();}
-export function musicScene(theme){if(scene!==theme){scene=theme;finalDone=false;}sync();}
+// focus: an activity or field-operation screen, where the music steps back a little.
+export function musicScene(theme,quiet=false){focus=quiet;if(scene!==theme){scene=theme;finalDone=false;}sync();}
 export function duckMusic(reason){
  const tag={reason};ducks.add(tag);sync();
  return ()=>{if(ducks.delete(tag))sync();};
@@ -54,9 +57,10 @@ function sync(){
  }
  const changed=loaded!==theme;
  if(changed){loaded=theme;player.src=tracks[theme];}
- // Leave space for River's lines, for the narrator mixed into the story video, and after the short final theme.
- const quiet=Math.min(ducks.size?DUCK:1,film?.voiceLevel()>0?FILM:1,theme!==wanted?FILM:1);
- level(volume/100*quiet,changed||player.paused);player.loop=theme==='main'&&!film;
+ // Leave space for River's lines, for the narrator mixed into the story video, on activity screens and after the short final theme.
+ // The quietest reason wins; reasons never multiply.
+ const quiet=Math.min(ducks.size?DUCK:1,film?.voiceLevel()>0?FILM:1,theme!==wanted?AFTER_FINAL:1,focus&&!film?ACTIVITY:1);
+ level(Math.min(1,volume/100*quiet*TRACK_GAIN[theme]),changed||player.paused);player.loop=theme==='main'&&!film;
  if(film){seekTo=film.video.currentTime;player.playbackRate=film.video.playbackRate;}
  else player.playbackRate=1;
  seek();

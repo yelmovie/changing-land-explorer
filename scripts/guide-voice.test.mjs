@@ -12,7 +12,7 @@ test('each stage has a recorded arrival caption independent of its changing miss
  for(const stage of STAGES){
   const line=guideRecordings[`guide-intro-${stage.id}`];
   assert.ok(line.text);
-  assert.equal(guideFileForText(line.text),`guide-intro-${stage.id}.mp3`);
+  assert.equal(guideFileForText(line.text),`norm/guide-intro-${stage.id}.mp3`);
  }
 });
 test('unknown text never requests a nonexistent voice; next known line replaces the old one',()=>{const lines=Object.values(guideRecordings);assert.equal(playGuideText('unrecorded line'),false);assert.equal(clips.length,0);playGuideText(lines[0].text);const first=clips.at(-1);playGuideText(lines[1].text);assert.equal(first.paused,true);assert.equal(clips.at(-1).src,'/assets/voices/'+lines[1].file);});

@@ -60,7 +60,7 @@ export function openStory(kind,{onFinish,replay=false,soundOn,toggleSound}){
  function shown(){if(burned||closed||!hint.hidden)return;burned=true;refresh();wake();}
  function volume(){
   // Voice 0 silences River's narration mixed into the film. iOS ignores element volume, so mute the element too.
-  video.muted=!soundOn()||voiceVolume()===0;video.volume=.86 * voiceVolume()/100;
+  video.muted=!soundOn()||voiceVolume()===0;video.volume=voiceVolume()/100;
   sound.innerHTML=icon(soundOn()?'sound':'mute',21);
   sound.setAttribute('aria-label',soundOn()?'전체 소리 끄기':'전체 소리 켜기');sound.setAttribute('aria-pressed',String(soundOn()));
  }
@@ -82,7 +82,8 @@ export function openStory(kind,{onFinish,replay=false,soundOn,toggleSound}){
  for(const event of ['pointerdown','pointermove','keydown','focusin'])on(dialog,event,()=>wake());
  on(document,'visibilitychange',()=>{if(document.hidden)video.pause();});
  if(window.VTTCue){const track=video.addTextTrack('captions','한국어','ko');for(const [a,b,s] of film.cues)track.addCue(new VTTCue(a,b,s));track.mode='hidden';}
- volume();refresh();video.src=`/assets/story/${kind}.mp4`;
+ // *-voice.mp4: the same film with its narration raised 4 dB to River's line level (originals kept; map finale plays final.mp4 muted).
+ volume();refresh();video.src=`/assets/story/${kind}-voice.mp4`;
  play.focus({preventScroll:true});
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)start();
 }

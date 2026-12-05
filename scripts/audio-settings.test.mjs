@@ -18,8 +18,8 @@ const audio=await import('../src/sound.js');
 const ui=await import('../src/audio-settings.js');
 const music=await import('../src/music.js');
 const tick=()=>new Promise(resolve=>setTimeout(resolve,15));
-// Music level changes glide for 180 ms.
-const settle=()=>new Promise(resolve=>setTimeout(resolve,260));
+// Music level changes glide for 250 ms.
+const settle=()=>new Promise(resolve=>setTimeout(resolve,330));
 const near=(actual,expected,label)=>assert.ok(Math.abs(actual-expected)<1e-6,`${label??'level'}: ${actual} is not ${expected}`);
 const MAIN='/assets/audio/main-theme.mp3',FINAL='/assets/audio/final-theme.mp3';
 test('audio preferences, live gain, cancellation and UI integration',async()=>{
@@ -28,7 +28,7 @@ test('audio preferences, live gain, cancellation and UI integration',async()=>{
   assert.ok(Math.abs(effect.volume-.21)<1e-8);
   audio.setEffectsVolume(50);assert.equal(effect.volume,.15);
   audio.playVoice('momo.mp3');const firstVoice=players.at(-1);
-  audio.setVoiceVolume(50);assert.equal(firstVoice.volume,.45);
+  audio.setVoiceVolume(50);assert.equal(firstVoice.volume,.5);
   audio.playVoice('momo-next.mp3');assert.equal(firstVoice.paused,true);
   const voice=players.at(-1);audio.stopVoice();assert.equal(voice.paused,true);
   audio.playCue('stamp');await tick();const cue=players.at(-1);
@@ -43,7 +43,7 @@ test('audio preferences, live gain, cancellation and UI integration',async()=>{
   document.hidden=true;events.get('visibilitychange').forEach(fn=>fn());assert.equal(hiddenVoice.paused,true);
   const hiddenCount=players.length;await new Promise(resolve=>setTimeout(resolve,65));assert.equal(players.length,hiddenCount);
   document.hidden=false;assert.equal(hiddenVoice.paused,true);
-  assert.equal(music.musicVolume(),30);
+  assert.equal(music.musicVolume(),50,"default music 50 (AUDIO-MIX-STANDARD-20261205)");
   audio.setEffectsVolume(-5);assert.equal(audio.effectsVolume(),0);audio.setVoiceVolume(200);assert.equal(audio.voiceVolume(),100);
   assert.equal(stored.get('moving-geovalley-effects-volume'),'0');assert.equal(stored.get('moving-geovalley-voice-volume'),'100');
   assert.equal(stored.size,2);
@@ -57,38 +57,38 @@ test('audio preferences, live gain, cancellation and UI integration',async()=>{
   audio.stopAllSounds();
 });
 
-test('a voice line turns the BGM down to a quarter without stopping it and every tag is returned', async()=>{
+test('a voice line turns the BGM down (×0.75, AUDIO-MIX-STANDARD-20261205) without stopping it and every tag is returned', async()=>{
   audio.setSoundEnabled(true);audio.setVoiceVolume(100);document.hidden=false;
   for(const type of ['pointerdown','pointerup','keydown','click'])assert.ok(events.get(type)?.length,type+' can start the music');
   events.get('pointerdown').forEach(fn=>fn({isTrusted:false}));
   assert.equal(players.some(player=>player.src===MAIN),false,'scripted input does not start the music');
   events.get('pointerdown').forEach(fn=>fn({isTrusted:true}));
   const bgm=players.find(player=>player.src===MAIN);
-  assert.ok(bgm);assert.equal(bgm.paused,false);near(bgm.volume,.3,'normal');
+  assert.ok(bgm);assert.equal(bgm.paused,false);near(bgm.volume,.5,'normal');
   audio.playVoice('first.mp3');const first=players.at(-1);const oldEnd=first.onended;
   assert.equal(bgm.paused,false,'a line never stops the music');
-  assert.ok(bgm.volume>.075,'the level glides instead of jumping');await settle();near(bgm.volume,.075,'under a line');
+  assert.ok(bgm.volume>.375,'the level glides instead of jumping');await settle();near(bgm.volume,.375,'under a line');
   audio.playVoice('second.mp3');const second=players.at(-1);
-  oldEnd();await settle();near(bgm.volume,.075,'a replaced line cannot release the newer tag');assert.equal(second.paused,false);
-  second.onended();assert.equal(bgm.paused,false);await settle();near(bgm.volume,.3,'after the line');
-  oldEnd();audio.stopVoice();await settle();near(bgm.volume,.3);
-  audio.playVoice('error.mp3');players.at(-1).onerror();await settle();near(bgm.volume,.3,'a broken clip returns its tag');
-  rejectNextVoice=true;audio.playVoice('reject.mp3');await settle();near(bgm.volume,.3,'a refused clip returns its tag');
+  oldEnd();await settle();near(bgm.volume,.375,'a replaced line cannot release the newer tag');assert.equal(second.paused,false);
+  second.onended();assert.equal(bgm.paused,false);await settle();near(bgm.volume,.5,'after the line');
+  oldEnd();audio.stopVoice();await settle();near(bgm.volume,.5);
+  audio.playVoice('error.mp3');players.at(-1).onerror();await settle();near(bgm.volume,.5,'a broken clip returns its tag');
+  rejectNextVoice=true;audio.playVoice('reject.mp3');await settle();near(bgm.volume,.5,'a refused clip returns its tag');
   // An old rejected promise must not release a newer voice's tag.
   rejectNextVoice=true;audio.playVoice('stale-reject.mp3');audio.playVoice('new.mp3');
-  await settle();near(bgm.volume,.075);assert.equal(bgm.paused,false);
-  audio.setVoiceVolume(0);const count=players.length;await settle();near(bgm.volume,.3,'muting the voice returns its tag');
+  await settle();near(bgm.volume,.375);assert.equal(bgm.paused,false);
+  audio.setVoiceVolume(0);const count=players.length;await settle();near(bgm.volume,.5,'muting the voice returns its tag');
   audio.setVoiceVolume(100);assert.equal(players.length,count);
   audio.playVoice('muted.mp3');audio.setSoundEnabled(false);assert.equal(bgm.paused,true,'the master switch still stops the music');
-  audio.setSoundEnabled(true);assert.equal(bgm.paused,false);near(bgm.volume,.3,'the line was stopped with the switch');
+  audio.setSoundEnabled(true);assert.equal(bgm.paused,false);near(bgm.volume,.5,'the line was stopped with the switch');
   audio.playVoice('hidden.mp3');document.hidden=true;events.get('visibilitychange').forEach(fn=>fn());assert.equal(bgm.paused,true);
-  document.hidden=false;events.get('visibilitychange').forEach(fn=>fn());assert.equal(bgm.paused,false);near(bgm.volume,.3);
+  document.hidden=false;events.get('visibilitychange').forEach(fn=>fn());assert.equal(bgm.paused,false);near(bgm.volume,.5);
   // Tags are separate: an open concept film keeps the music low after a line inside it ends, and they do not stack.
-  const releaseConcept=music.duckMusic('concept');audio.playVoice('caption.mp3');await settle();near(bgm.volume,.075,'two reasons, one level');
-  audio.stopVoice();await settle();near(bgm.volume,.075,'the concept film still holds its tag');assert.equal(bgm.paused,false);
-  releaseConcept();releaseConcept();await settle();near(bgm.volume,.3,'all tags returned');
-  const extra=music.duckMusic('voice');await settle();near(bgm.volume,.075,'a second release of an old tag removed nothing else');
-  extra();await settle();near(bgm.volume,.3);
+  const releaseConcept=music.duckMusic('concept');audio.playVoice('caption.mp3');await settle();near(bgm.volume,.375,'two reasons, one level');
+  audio.stopVoice();await settle();near(bgm.volume,.375,'the concept film still holds its tag');assert.equal(bgm.paused,false);
+  releaseConcept();releaseConcept();await settle();near(bgm.volume,.5,'all tags returned');
+  const extra=music.duckMusic('voice');await settle();near(bgm.volume,.375,'a second release of an old tag removed nothing else');
+  extra();await settle();near(bgm.volume,.5);
   audio.stopAllSounds();audio.setSoundEnabled(false);
 });
 
@@ -99,20 +99,20 @@ test('the map finale plays the final theme while its dialog is open and hands th
   assert.equal(bgm.src,MAIN);bgm.readyState=4;bgm.currentTime=40;
   finale(true);
   assert.equal(bgm.src,FINAL);assert.equal(bgm.loop,false);assert.equal(bgm.currentTime,0,'the final theme starts from the top');
-  assert.equal(bgm.paused,false);near(bgm.volume,.3,'final theme');
-  audio.playVoice('villain/safety-exit.mp3');await settle();near(bgm.volume,.075,'a line over the final theme');
-  audio.stopVoice();await settle();near(bgm.volume,.3);
+  assert.equal(bgm.paused,false);near(bgm.volume,.56,'final theme');
+  audio.playVoice('villain/safety-exit.mp3');await settle();near(bgm.volume,.42,'a line over the final theme');
+  audio.stopVoice();await settle();near(bgm.volume,.56);
   bgm.currentTime=6;finale(false);
-  assert.equal(bgm.src,MAIN);assert.equal(bgm.loop,true);assert.equal(bgm.currentTime,40,'the main theme returns where it left off');near(bgm.volume,.3);
+  assert.equal(bgm.src,MAIN);assert.equal(bgm.loop,true);assert.equal(bgm.currentTime,40,'the main theme returns where it left off');near(bgm.volume,.5);
   // The final theme is 24 s. When it runs out the main theme carries on quietly until the dialog closes.
   finale(true);finale(true);bgm.currentTime=24;bgm.listeners.ended.forEach(fn=>fn());
-  assert.equal(bgm.src,MAIN);assert.equal(bgm.loop,true);assert.equal(bgm.paused,false);near(bgm.volume,.135,'after the final theme');
-  finale(false);assert.equal(bgm.src,MAIN);await settle();near(bgm.volume,.3,'back on the map');
+  assert.equal(bgm.src,MAIN);assert.equal(bgm.loop,true);assert.equal(bgm.paused,false);near(bgm.volume,.425,'after the final theme');
+  finale(false);assert.equal(bgm.src,MAIN);await settle();near(bgm.volume,.5,'back on the map');
   // Ending screens: the same hand-over, and moving between them does not restart the finished theme.
-  music.musicScene('final');assert.equal(bgm.src,FINAL);near(bgm.volume,.3);
-  bgm.listeners.ended.forEach(fn=>fn());assert.equal(bgm.src,MAIN);near(bgm.volume,.135);
+  music.musicScene('final');assert.equal(bgm.src,FINAL);near(bgm.volume,.56);
+  bgm.listeners.ended.forEach(fn=>fn());assert.equal(bgm.src,MAIN);near(bgm.volume,.425);
   music.musicScene('final');assert.equal(bgm.src,MAIN);
-  music.musicScene('main');await settle();assert.equal(bgm.src,MAIN);near(bgm.volume,.3);
+  music.musicScene('main');await settle();assert.equal(bgm.src,MAIN);near(bgm.volume,.5);
   music.musicScene('final');assert.equal(bgm.src,FINAL);music.musicScene('main');assert.equal(bgm.src,MAIN);
   audio.stopAllSounds();audio.setSoundEnabled(false);
 });
@@ -131,26 +131,26 @@ test('where element volume cannot change, a spoken line still pauses the music',
 
 test('field effects duck under NPC speech and restore after it ends', async()=>{
  audio.setSoundEnabled(true);audio.setEffectsVolume(100);audio.setVoiceVolume(100);document.hidden=false;
- audio.playSound('water',{force:true});const effect=players.at(-1);assert.equal(effect.volume,.24);
- audio.playVoice('resident.m4a');assert.equal(effect.volume,.24*.3);
- audio.setEffectsVolume(50);assert.equal(effect.volume,.24*.5*.3);
+ audio.playSound('water',{force:true});const effect=players.at(-1);assert.equal(effect.volume,.22);
+ audio.playVoice('resident.m4a');assert.equal(effect.volume,.22*.3);
+ audio.setEffectsVolume(50);assert.equal(effect.volume,.22*.5*.3);
  audio.playCue('stamp');await tick();const cue=players.at(-1);assert.equal(cue.volume,.42*.5*.3);
- audio.stopVoice();assert.equal(effect.volume,.24*.5);assert.equal(cue.volume,.42*.5);
+ audio.stopVoice();assert.equal(effect.volume,.22*.5);assert.equal(cue.volume,.42*.5);
  audio.stopAllSounds();audio.setSoundEnabled(false);
 });
 
 test('map fight cues keep playing at 80% or more while a villain or River line plays', async()=>{
  audio.setSoundEnabled(true);audio.setEffectsVolume(100);audio.setVoiceVolume(100);document.hidden=false;
  audio.playCue('attack-swing');await tick();const swing=players.at(-1);
- assert.equal(swing.paused,false);assert.equal(swing.volume,.55);
+ assert.equal(swing.paused,false);assert.equal(swing.volume,.64);
  audio.playVoice('villain/volcano-hit0.mp3');
- assert.equal(swing.paused,false,'a voice never stops a fight cue');assert.ok(swing.volume>=.55*.7);
+ assert.equal(swing.paused,false,'a voice never stops a fight cue');assert.ok(swing.volume>=.64*.7);
  audio.playCue('hit-light');audio.playCue('villain-exit',20);await tick();await tick();
  const [hit,exit]=players.slice(-2);
  for(const [cue,base] of [[hit,.9],[exit,.5]]){assert.equal(cue.paused,false);assert.ok(cue.volume>0&&cue.volume>=base*.7,cue.src+' '+cue.volume);}
  // Card and interface sounds still duck to 30% under a voice.
  audio.playCue('card-reveal');await tick();assert.equal(players.at(-1).volume,.5*.3);
- audio.stopVoice();assert.equal(swing.volume,.55);
+ audio.stopVoice();assert.equal(swing.volume,.64);
  audio.stopAllSounds();audio.setSoundEnabled(false);
 });
 
@@ -280,4 +280,19 @@ test('every field sound has an existing MP3 for browsers without Ogg Vorbis', as
   assert.match(src,/\.mp3$/,name);assert.ok(existsSync('public'+src),name+' -> '+src);
  }
  globalThis.Audio=Plain;audio.stopAllSounds();audio.setSoundEnabled(false);
+});
+
+test('AUDIO-POLISH-1TO8-20261205: activity screens step the music back, lines play at one level and wait for reward sounds', async()=>{
+ audio.setSoundEnabled(true);audio.setVoiceVolume(100);document.hidden=false;
+ const bgm=players.find(player=>player.src===MAIN);
+ music.musicScene('main',true);await settle();near(bgm.volume,.425,'activity screen');
+ audio.playVoice('el/guide-hint-001.mp3');const river=players.at(-1);assert.equal(river.volume,.75,'River ElevenLabs line gain');
+ await settle();near(bgm.volume,.375,'the quietest reason wins, reasons never multiply');
+ audio.stopVoice();music.musicScene('main');await settle();near(bgm.volume,.5,'back on the map');
+ audio.playVoice('npc-elevenlabs/river-hello.mp3');assert.equal(players.at(-1).volume,1,'resident line gain');
+ audio.playVoice('villain/river-line0.mp3');assert.equal(players.at(-1).volume,.75,'villain line gain');audio.stopVoice();
+ audio.holdVoice(120);const before=players.length;audio.playVoiceAfterReaction('norm/guide-map-first.mp3');
+ assert.equal(players.length,before,'a held line does not start under the reward sound');assert.equal(audio.voiceWaiting(),true);
+ await new Promise(resolve=>setTimeout(resolve,170));assert.equal(players.at(-1).src,'/assets/voices/norm/guide-map-first.mp3');assert.equal(players.at(-1).volume,.75);
+ audio.stopAllSounds();audio.setSoundEnabled(false);
 });

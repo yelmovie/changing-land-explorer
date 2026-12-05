@@ -91,15 +91,16 @@ export function showResidents(modal,stages,{initial,onGreet,preview,stamps,colle
     if(writer.finish())return;
     choose();$('[data-ask]',body).focus({preventScroll:true});
    }
-   function say(key){
+   // delay: the stamp line waits for the stamp ding (0.75 s) or the festival fanfare (0.5 s + 2.2 s) so they never sit under it.
+   function say(key,delay=0){
     const request=++voiceRequest;
-    sound().then(s=>{
+    sound().then(s=>new Promise(done=>setTimeout(()=>done(s),delay))).then(s=>{
      if(!alive||request!==voiceRequest||!dialog.open)return;
      audio=s;
      s.playVoice(residentVoice(id,key),{onState:playing=>{if(alive)scene.classList.toggle('is-speaking',playing);}});
     });
    }
-   function present(text,key,emotion){
+   function present(text,key,emotion,delay=0){
     line=key;scene.dataset.emotion=emotion;
     const image=$('.resident-actor img',body),expression=emotion==='celebrate'?'happy':emotion==='explain'?'think':'neutral';
     image.src=`/assets/npc-expressions/${id}-${expression}.webp`;
@@ -112,7 +113,7 @@ export function showResidents(modal,stages,{initial,onGreet,preview,stamps,colle
     transcript.textContent=text;
     writer.show(text,motion.matches);
     if(motion.matches)choose();
-    say(key);
+    say(key,delay);
    }
    const visibility=()=>{if(document.hidden){writer.finish();scene.classList.remove('is-speaking');}};
    const reduce=()=>{if(motion.matches){writer.finish();choose();}};
@@ -137,7 +138,7 @@ export function showResidents(modal,stages,{initial,onGreet,preview,stamps,colle
    stamp.onclick=()=>{
     if(!collect(id))return;
     updateStamp();
-    present(r.stampLine,'stamp','celebrate');
+    present(r.stampLine,'stamp','celebrate',stamps.length===5?2800:800);
     const note=$('.resident-stamp-note',body);
     note.hidden=false;
     note.textContent=stamps.length===5?'도장 다섯 개가 다 모였어! 기록탑 앞에 우리 마을 축제 깃발을 걸었어.':`이제 친구 도장이 ${stamps.length}개야!`;

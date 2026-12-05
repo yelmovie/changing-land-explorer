@@ -207,7 +207,7 @@ function sceneModule(load){
 }
 export async function navigate(type,arg,fromHistory=false){
  const revision=++navRevision;stopGuideText();stopStory();document.querySelectorAll('#overlay dialog').forEach(d=>d.close());stopAllSounds();dispose();dispose=()=>{};screen={type,arg};
- musicScene(type==='final'&&['ending','certificate','celebration'].includes(arg)?'final':'main');
+ musicScene(type==='final'&&['ending','certificate','celebration'].includes(arg)?'final':'main',type==='stage'||type==='operation');
  if(type!=='home'){
   app.className='';
   app.innerHTML='<main class="loading-card"><p role="status">탐험 도구를 준비하고 있어…</p><button class="secondary" id="load-home">홈으로</button></main>';
@@ -301,7 +301,8 @@ function complete(index,fieldReady=false){
   playSound('tool-reward',{force:true,inDialog:true});
   if(newArrival)setTimeout(()=>{if(dialog.open)playSound('stamp',{force:true,inDialog:true});},600);
   // Popup order: the resident's thanks, River reads the village change, then the resident's stamp line.
-  if(newArrival)setTimeout(()=>{if(dialog.open)playVoiceSequence([residentVoice(stage.id,'thanks'),guideFileForText(stage.change),residentVoice(stage.id,'stamp')],{alive:()=>dialog.open});},1100);
+  // The stamp ding (600 ms + 0.75 s) ends before the first line, so the reward sounds never sit under a voice.
+  if(newArrival)setTimeout(()=>{if(dialog.open)playVoiceSequence([residentVoice(stage.id,'thanks'),guideFileForText(stage.change),residentVoice(stage.id,'stamp')],{alive:()=>dialog.open});},1400);
   $('#return-map',dialog).onclick=()=>{close();navigate('map',newArrival?{arrival:stage.id}:undefined);};
   // The reward ends with one way out; its X is hidden (layout-fixes.css), so focus starts on that button.
   $('#return-map',dialog).focus({preventScroll:true});

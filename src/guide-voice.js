@@ -23,7 +23,7 @@ export function watchGuideText(root){
   for(const node of nodes){if(!node.isConnected)continue;const text=normalize(node.textContent);if(previous.get(node)===text)continue;previous.set(node,text);const file=guideFileForText(text);
    // Mission descriptions are read once in their arrival dialog, not again during the walk.
    // A villain's line that has already started is not cut: River's line waits for it (2 s at most).
-   playVoiceAfterReaction(file&&!(node.id==='map-speech'&&file.startsWith('guide-intro-'))?file:'');}
+   playVoiceAfterReaction(file&&!(node.id==='map-speech'&&file.startsWith('norm/guide-intro-'))?file:'');}
  };
  const observer=new MutationObserver(read);
  for(const node of nodes)observer.observe(node,{childList:true,characterData:true,subtree:true});

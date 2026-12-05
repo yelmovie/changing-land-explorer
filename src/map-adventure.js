@@ -8,7 +8,7 @@ import {guideRecordings} from './guide-recordings.js';
 import {OPERATIONS} from './field-operation-model.js';
 import {villageLights} from './village-lights.js';
 import {RESIDENTS,residentMarker,showResidents} from './residents.js';
-import {playSound,playCue,playStep} from './sound.js';
+import {playSound,playCue,playStep,holdVoice} from './sound.js';
 import {$,$$,icon} from './ui.js';
 import {shell,state,isAdmin,save,enter,navigate,toast,modal} from './main.js';
 import {TOOL_ASSETS} from './adventure/rules.js';
@@ -130,6 +130,8 @@ export function renderMap({arrival,engine,loadEngine}={}){
     cueStops.push(playCue('workplace-open',250),playCue('lamp-light',1050),playCue('resident-pop',1650),playCue('village-wake',2050));
     arrivalTimer=setTimeout(()=>page.classList.remove('village-arriving'),3600);
     if(s.residentStamps.length===5)cueStops.push(playCue('festival',2600));
+    // River's arrival line waits for the village chime (2.05 s + 1.6 s) or the festival fanfare (2.6 s + 2.2 s).
+    holdVoice(s.residentStamps.length===5?4850:3700);
   }
   if(newcomer){
     page.insertAdjacentHTML('beforeend',`<p class="sr-only restored-place-announcement" role="status">${newcomer.place} 다시 열림!${all?' 마을이 모두 깨어났어!':''}</p>`);

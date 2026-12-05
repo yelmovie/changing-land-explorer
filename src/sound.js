@@ -28,9 +28,12 @@ export function setEffectsVolume(value) {
   refreshEffectLevels();
   if (!effectsLevel) { stopSounds(); stopCues(); stopSteps(); }
 }
+// earshot (AUDIO-POLISH-1TO8-20261205): River's ElevenLabs lines (el/, norm/) and villain lines are about -13.5 LUFS,
+// resident lines about -15.7. Each gets its own gain so every spoken line plays near -16 LUFS (within ±2 LU).
+const voiceGain = src => /\/voices\/(el|norm|villain)\//.test(src) ? .75 : 1;
 export function setVoiceVolume(value) {
   voiceLevel = clampVolume(value); saveVolume(voiceKey, voiceLevel);
-  if (voice) voice.volume = .9 * voiceLevel / 100;
+  if (voice) voice.volume = voiceGain(voice.src) * voiceLevel / 100;
   if (!voiceLevel) stopVoice();
 }
 const fieldSounds = {
@@ -38,10 +41,11 @@ const fieldSounds = {
   'notebook-open': {volume:.32, fallback:'capture'},
   'notebook-page': {volume:.28, fallback:'move'},
   'workplace-open': {volume:.3, fallback:'move'},
-  'lamp-light': {volume:.3, fallback:'capture'},
+  'lamp-light': {volume:.4, fallback:'capture'},
   'resident-pop': {volume:.26, fallback:'lift'},
   'letter-open': {volume:.3, fallback:'move'}
 };
+// 2026-12-05 earshot 측정으로 같은 역할끼리(정답·보상·전투·카드·조작·마을) 실제 크기 차이를 ±2 LU 안에 맞췄다(docs/reviews/AUDIO-20261205.md).
 // 성취 효과음은 scripts/make-sfx.mjs가 C장조로 위로 오르게 합성한 MP3다. 이름은 부르는 쪽이 쓰는 이름, file은 실제 파일이다.
 // 크기는 작은 반응(집기·딩동·다시 해 보기) < 정답 < 보상·축제 순으로 들리게 맞췄다.
 const effectClips = {
@@ -49,35 +53,35 @@ const effectClips = {
   place:{file:'good', volume:.31, streak:true}, // 맞는 자리에 놓기
   good:{file:'good', volume:.31, streak:true},
   coin:{file:'coin', volume:.29, streak:true},  // 배지·메달 줍기
-  pickup:{file:'lift', volume:.35},
-  retry:{file:'retry', volume:.43},             // 다시 해 보기 (내려가지 않는 톡톡)
+  pickup:{file:'lift', volume:.42},
+  retry:{file:'retry', volume:.5},              // 다시 해 보기 (내려가지 않는 톡톡)
   hint:{file:'twinkle', volume:.24},
   observe:{file:'capture', volume:.22},
   alert:{file:'alert', volume:.36},
   hit:{file:'hit', volume:.54, streak:true},
   defeat:{file:'defeat', volume:.46},
-  'tool-reward':{file:'reward', volume:.5},
+  'tool-reward':{file:'reward', volume:.48},
   'village-wake':{file:'village-rise', volume:.43},
   stamp:{file:'stamp-ding', volume:.42},
-  festival:{file:'fanfare', volume:.6},
+  festival:{file:'fanfare', volume:.57},
   // 지도 돌먼지 대장 전투음(공통 CC0 효과음 라이브러리). 탁 → 우두둑 → 사각, 접촉은 툭.
   // 라이브러리 원본은 -18~-28 LUFS로 이 프로젝트 합성음보다 작아서 음량 값을 더 높게 잡았다.
-  'attack-swing':{file:'map-swing', volume:.55},
+  'attack-swing':{file:'map-swing', volume:.64},
   'hit-light':{file:'map-hit-1', volume:.9},
   'hit-light-2':{file:'map-hit-2', volume:.9},
   'hit-heavy':{file:'map-hit-heavy', volume:.85},
   'villain-exit':{file:'map-exit', volume:.5},
-  'villain-appear':{file:'map-appear', volume:.45},
-  'hurt-bump':{file:'map-bump', volume:.7},
+  'villain-appear':{file:'map-appear', volume:.5},
+  'hurt-bump':{file:'map-bump', volume:.75},
   'victory-jingle':{file:'map-victory', volume:.5},
   // 성취 카드(src/map-rewards.js, 같은 CC0 라이브러리): 휙 날아오기 → 공개(별 4·5개는 긴 징글) → 보관함 칸에 톡 → 5장 완성.
-  'card-whoosh':{file:'card-whoosh', volume:.5},
+  'card-whoosh':{file:'card-whoosh', volume:.6},
   'card-reveal':{file:'card-reveal', volume:.5},
-  'card-epic':{file:'card-epic', volume:.5},
+  'card-epic':{file:'card-epic', volume:.4},
   'card-slot':{file:'card-slot', volume:.6},
   'card-complete':{file:'card-complete', volume:.5}
 };
-const baseVolume = name => effectClips[name]?.volume ?? fieldSounds[name]?.volume ?? (name === 'water' ? .24 : .3);
+const baseVolume = name => effectClips[name]?.volume ?? fieldSounds[name]?.volume ?? (name === 'water' ? .22 : .3);
 const sourceFor = (name, audio) => {
   const clip = fieldSounds[name];
   if (effectClips[name]) return '/assets/audio/' + effectClips[name].file + '.mp3';
@@ -199,7 +203,7 @@ export function playVoice(file, {onState, reaction = false} = {}) {
   const clip = new Audio('/assets/voices/'+file);
   voice = clip; releaseVoiceMusic = release; voiceState = onState; voiceReaction = reaction;
   refreshEffectLevels();
-  clip.volume = .9 * voiceLevel / 100;
+  clip.volume = voiceGain(clip.src) * voiceLevel / 100;
   const finish = () => { if (voice === clip) endVoice(); };
   clip.onended = finish;
   clip.onerror = finish;
@@ -210,8 +214,17 @@ export function playVoice(file, {onState, reaction = false} = {}) {
 // 지도 안내 대사는 이미 시작된 악당 대사를 끊지 않고 그 뒤에 낸다(AUDIO-FIX2-BRIEF-20261119 1-1). 2초를 넘기면 더 기다리지 않는다.
 // 기다리는 동안 안내문이 또 바뀌어도 2초는 처음 기다리기 시작한 때부터 센다.
 // 음성이 없는 안내문(file이 빈 값)은 앞 안내 대사만 멈추고 악당 대사는 그대로 둔다.
+// 보상 효과음이 나는 동안에는 새 안내 대사를 그 뒤로 미룬다(AUDIO-POLISH-1TO8-20261205). 지도 도착 연출이 쓴다.
+let voiceHoldUntil = 0;
+export function holdVoice(ms) { voiceHoldUntil = Math.max(voiceHoldUntil, performance.now() + ms); }
 export function playVoiceAfterReaction(file) {
   clearTimeout(voiceWait); voiceWait = 0;
+  const hold = voiceHoldUntil - performance.now();
+  if (hold > 0 && file) {
+    if (!reactionBusy()) stopVoice();
+    voiceWait = setTimeout(() => { voiceWait = 0; playVoiceAfterReaction(file); }, hold);
+    return;
+  }
   if (!reactionBusy()) { if (file) playVoice(file); else stopVoice(); return; }
   if (!file) return;
   const started = voiceWaitSince ||= performance.now();
