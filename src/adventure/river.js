@@ -70,6 +70,36 @@ function terrain(scene,api,x=150,y=120,w=900,h=400) {
   draw(0);return {draw};
 }
 
+// Fair-test card shown before any water is poured: what stays the same in both runs, and the one thing that changes.
+// Pictures reuse the stage art (soil and hill from the sand model, the watering can); short words sit under each picture.
+function conditions(scene,api,water){
+  const X=880,Y=130,W=590,H=204,L=X-W/2,T=Y-H/2,split=X-18,g=scene.add.graphics();
+  g.fillStyle(0x163e38,.14).fillRoundedRect(L+2,T+6,W,H,22).fillStyle(0xfffbef,.95).fillRoundedRect(L,T,W,H,22);
+  g.lineStyle(1.5,0x8ca894,.72).strokeRoundedRect(L+1,T+1,W-2,H-2,22).lineStyle(2,0xcdbb8c,.8).lineBetween(split,T+18,split,T+H-18);
+  const now=water===1?945:1092,py=T+106,ly=T+172;
+  g.fillStyle(0xffe9c4,.9).fillRoundedRect(now-68,T+64,136,H-74,16).lineStyle(3,0xb5562c,.95).strokeRoundedRect(now-68,T+64,136,H-74,16);
+  api.text('같은 조건',(L+split)/2,T+34,20,'#ffffff').setBackgroundColor('#2f6b57').setPadding(14,6);
+  api.text('바꾼 조건',(split+L+W)/2,T+34,20,'#ffffff').setBackgroundColor('#b5562c').setPadding(14,6);
+  const has=key=>scene.textures.exists(key),frame=(x,w,h)=>g.lineStyle(2,0x8a6a43,.9).strokeRoundedRect(x-w/2,py-h/2,w,h,8);
+  if(has('art/river-sand-model')){
+    // Soil: a close crop of the layered sand; hill: the whole model at the scene's own proportions.
+    const key='art/river-sand-model',src=scene.textures.get(key).getSourceImage(),fx=.07,fy=.4,fw=.2,fh=.26,sx=84/(fw*src.width),sy=58/(fh*src.height);
+    scene.add.image(667-(fx+fw/2-.5)*src.width*sx,py-(fy+fh/2-.5)*src.height*sy,key).setScale(sx,sy).setCrop(fx*src.width,fy*src.height,fw*src.width,fh*src.height);
+    frame(667,84,58);api.image(key,785,py,126,56,{sceneBackground:false});
+  }else{
+    g.fillStyle(0xc99a4e).fillRoundedRect(625,py-29,84,58,8).fillStyle(0x8a5a2c).fillRect(625,py-6,84,10);
+    g.fillStyle(0xc99a4e).fillTriangle(726,py+26,726,py-24,846,py+26);
+  }
+  const cans=[[945,0,1],[1074,-5,.6],[1110,6,1]];
+  for(const [x,dy,alpha] of cans){
+    const dim=(x===945)===(water===1)?1:.5;
+    if(has('tool-water'))api.image('tool-water',x,py+dy,66,51,{sceneBackground:false}).setAlpha(dim*(alpha<1?.85:1));
+    else g.fillStyle(0x3d9c91,dim).fillRoundedRect(x-22,py+dy-14,40,30,8);
+  }
+  api.text('흙',667,ly,20);api.text('언덕',785,ly,20);
+  api.text('물 적게',945,ly,20).setAlpha(water===1?1:.55);api.text('물 많이',1092,ly,20).setAlpha(water===2?1:.55);
+}
+
 export function setup(scene,api) {
   const d=api.data;
   d.evidence??={}; d.runs??=[];
@@ -86,7 +116,7 @@ function experiment(scene,api) {
   w.pour=clamp(w.pour||0); w.sweeps??=[];
   let finished=api.completed===true&&w.pour>=.999;
   api.task(water===1?'물을 흘려 흙의 변화를 살펴보자':'물을 두 배로 주면 흙은 어떻게 될까?','물뿌리개를 눌러 물을 주고, 다시 눌러 멈춰 봐.');
-  api.text(water===1?'물 적게 · 첫 실험':'물 많이 · 두 번째 실험',600,62+POUR_OFFSET,28).setBackgroundColor('#fff8e8').setPadding(10,5);
+  conditions(scene,api,water);
   const zone=scene.add.graphics().fillStyle(0xa8edf4,.24).fillRoundedRect(250,145+POUR_OFFSET,300,94,25).lineStyle(5,0x1e747d,1);
   zone.strokeRoundedRect(250,145+POUR_OFFSET,300,94,25);
   const waterLabel=api.text('물 주는 곳',400,180+POUR_OFFSET,25,'#ffffff').setBackgroundColor('#226568').setPadding(10,5);
@@ -175,33 +205,67 @@ function experiment(scene,api) {
   },pause:stop,destroy:stop};
 }
 
+// After the water has run the learner taps the place itself, once each: first where soil was cut away, then where it
+// piled up. The carried path between the two is drawn (and recorded) from those two taps. Saved marks keep their ids.
+const ASKED=['erosion','deposit'];
+const ASK={
+  erosion:['흙이 깎인 곳을 눌러 보자','물이 흐른 뒤 흙이 깎인 곳을 찾아 눌러 봐.'],
+  deposit:['흙이 쌓인 곳을 눌러 보자','깎인 곳을 기록했어. 이번에는 흙이 쌓인 곳을 찾아 눌러 봐.']
+};
 function markResults(scene,api) {
-  const d=api.data,w=api.work;w.marks??=[];let finished=false;
+  const d=api.data,w=api.work;w.marks??=[];let finished=false,opened=false;
+  const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   const land=terrain(scene,api),caption=api.text('물이 흐른 뒤',600,62,28).setBackgroundColor('#fff8e8').setPadding(16,7);
   let time=clamp(w.scrub??1),timeline,hover=null;
+  const asked=()=>ASKED.find(id=>!w.marks.includes(id));
+  // The first line a scene speaks is its fixed opening cue; a different first hint is said right after it.
+  function guide(title,hint){api.task(title,hint);if(!opened&&hint!==ASK.erosion[1])api.say(hint);opened=true;}
+  const carried=scene.add.graphics();
   const targets=Object.fromEntries(Object.entries(RIVER_MARKS).map(([id,mark])=>{
     const pos=point(mark),ring=scene.add.graphics();
     const hit=scene.add.circle(pos.x,pos.y,46,0xffffff,0).setInteractive({useHandCursor:true});
+    hit.on('pointerup',pointer=>{if(!(pointer?.getDistance?.()>24))tap(id);});
+    hit.on('pointerover',()=>{hover=id;paintTargets();});hit.on('pointerout',()=>{if(hover===id){hover=null;paintTargets();}});
     return [id,{pos,ring,hit}];
   }));
   const badges=[];
-  const touchRadius=()=>Math.max(74,24/Math.max(.1,(scene.game?.canvas.getBoundingClientRect().width||1200)/1200));
   function paintTargets(){
+    const open=time>=.95&&!!asked();
     for(const [id,{pos,ring,hit}]of Object.entries(targets)){
-      const visible=time>=.95&&!w.marks.includes(id);ring.clear().setVisible(visible);hit.setVisible(visible);
+      const visible=open&&!w.marks.includes(id);ring.clear().setVisible(visible);hit.setVisible(visible);
       if(!visible)continue;
-      ring.fillStyle(0xfff9e8,hover===id?.35:.16).fillCircle(pos.x,pos.y,46).lineStyle(hover===id?4:2,0x806a45,.85).strokeCircle(pos.x,pos.y,46).lineStyle(hover===id?4:3,0x947548,.95);
+      // These rings are the things to press now, so they read a little stronger than the old drop marks did.
+      ring.fillStyle(0xfff9e8,hover===id?.42:.26).fillCircle(pos.x,pos.y,46).lineStyle(hover===id?5:3,0x6b5433,.9).strokeCircle(pos.x,pos.y,46).lineStyle(hover===id?5:4,0xfff3cf,.95);
       for(let i=0;i<16;i++){const a=i*Math.PI/8;ring.beginPath().arc(pos.x,pos.y,46,a,a+.23,false).strokePath();}
       ring.lineStyle(1,0xfff9e8,.8).strokeCircle(pos.x,pos.y,41);
+    }
+    // The token being asked for stands out in the tray; the carried-soil token waits for the two taps.
+    const want=asked();
+    for(const {id,badge}of badges){
+      const placed=w.marks.includes(id);
+      badge.setAlpha(placed||(id===want&&time>=.95)?1:.45);
+    }
+    carried.clear();
+    if(ASKED.every(id=>w.marks.includes(id))&&time>=.95){
+      // Dotted path of the carried soil, from the cut place down to the pile.
+      const a=targets.erosion.pos,m=targets.transport.pos,z=targets.deposit.pos;
+      for(const [width,color,alpha]of [[9,0x4a2c14,.28],[4,0xfffaf0,.95]]){
+        carried.lineStyle(width,color,alpha);
+        for(let i=1;i<14;i+=2){
+          const p=t=>{const from=t<.5?a:m,to=t<.5?m:z,k=t<.5?t*2:t*2-1;return {x:from.x+(to.x-from.x)*k,y:from.y+(to.y-from.y)*k};};
+          const s=p(.08+i*.06),e=p(.08+(i+1)*.06);carried.lineBetween(s.x,s.y,e.x,e.y);
+        }
+      }
     }
   }
   function render(){
     land.draw(time,2);caption.setText(time<.05?'물이 흐르기 전':time>.95?'물이 흐른 뒤':'물과 흙의 변화');
-    paintTargets();for(const {id,badge}of badges)badge.setAlpha(time>=.95||w.marks.includes(id)?1:.5);
+    paintTargets();
   }
   function timeGuide(){
-    if(w.marks.length===3)return;
-    api.task('빈 원에 이름표를 놓아 보자',time<.95?'시간 막대를 오른쪽 끝으로 옮긴 뒤, 달라진 곳을 살펴봐.':'이름표를 누른 뒤 원을 눌러 봐. 끌어 놓아도 돼.');
+    const want=asked();if(!want)return;
+    if(time<.95)guide(ASK[want][0],'시간 막대를 오른쪽 끝으로 옮긴 뒤, 달라진 곳을 살펴봐.');
+    else guide(...ASK[want]);
   }
   function setTime(value){time=Number(value)/100;if(timeline)timeline.value=String(value);if(!api.completed&&!finished){w.scrub=time;d.scrub=time;api.save();}render();timeGuide();}
   timeGuide();
@@ -224,26 +288,39 @@ function markResults(scene,api) {
     if(id==='erosion')art.fillStyle(0xfffaf0).fillCircle(-10,15,3).fillCircle(0,20,2).fillCircle(10,19,3);
     else if(id==='deposit')art.fillStyle(0x4a2c14,.32).fillEllipse(0,14,40,11).fillEllipse(0,4,31,11).fillEllipse(0,-6,20,11).fillStyle(0xfffaf0).fillEllipse(0,13,36,7).fillEllipse(0,3,27,7).fillEllipse(0,-7,16,7);
     const label=api.text(short[id],0,59,23).setBackgroundColor('#fff8e8').setPadding(12,5);
-    const badge=scene.add.container(275+i*325,535,[disc,token,art,label]).setSize(144,148).setData('river-mark',id);
-    const drop=()=>{
-      hover=null;paintTargets();
-      if(time<.95){api.say('시간 막대를 오른쪽 끝으로 옮긴 뒤, 빈 원에 놓아 줘.');return false;}
-      const nearest=Object.entries(targets).find(([,target])=>distance(badge,target.pos)<=touchRadius());
-      if(!nearest){api.say('이름표를 흙 위에 보이는 빈 원 안에 놓아 줘.');return false;}
-      if(nearest[0]!==id){api.say('그곳에서 어떤 변화가 일어났는지 다시 살펴봐.');return false;}
-      badge.setPosition(pos.x,pos.y).setScale(.86);
-      if(w.marks.includes(id))return true;
-      w.marks.push(id);badge.disableInteractive();paintTargets();
-      api.record({id:'river-'+id,kind:'river',label:mark.label,claim:id,point:{x:mark.x,y:mark.y},time:1,water:2,text:'물이 흐르기 전과 뒤를 비교하며 찾은 '+mark.label+' 흔적이야.'});
-      api.spark(pos.x,pos.y);api.counter(w.marks.length,3,'변화 기록');api.say(mark.label+' 흔적을 기록했어. 다른 빈 원도 살펴봐.');api.save();check();return true;
-    };
-    api.drag(badge,{
-      onStart(){api.say('이름표를 빈 원에 놓아 줘. 어떤 변화가 일어난 곳인지 살펴봐.');},
-      onMove(_object,x,y){hover=Object.entries(targets).find(([,target])=>distance({x,y},target.pos)<=touchRadius())?.[0]??null;paintTargets();},
-      onDrop:drop,onTap:drop
-    });
-    badges.push({id,badge});
-    if(w.marks.includes(id))badge.setPosition(pos.x,pos.y).setScale(.86).disableInteractive();
+    const badge=scene.add.container(275+i*325,535,[disc,token,art,label]).setSize(144,148).setData('river-mark',id).setInteractive({useHandCursor:true});
+    // The tokens are no longer carried: pressing one points back at the hill, where the answer is.
+    badge.on('pointerup',()=>{if(!w.marks.includes(id))nudge();});
+    badges.push({id,badge,pos,mark});
+    if(w.marks.includes(id))badge.setPosition(pos.x,pos.y).setScale(.86);
+  }
+  function nudge(){
+    if(finished||!asked())return;
+    timeGuide();
+    if(time>=.95&&!reduced&&scene.tweens)scene.tweens.add({targets:Object.values(targets).map(t=>t.ring),alpha:{from:.3,to:1},duration:240,repeat:1});
+  }
+  // One tap leaves one piece of evidence: the token lands on the tapped place and the notebook keeps the record.
+  function leave(id,text){
+    const {badge,pos,mark}=badges.find(b=>b.id===id);
+    w.marks.push(id);
+    if(reduced||!scene.tweens)badge.setPosition(pos.x,pos.y).setScale(.86);
+    else scene.tweens.add({targets:badge,x:pos.x,y:pos.y,scale:.86,duration:260,ease:'Sine.easeOut'});
+    api.record({id:'river-'+id,kind:'river',label:mark.label,claim:id,point:{x:mark.x,y:mark.y},time:1,water:2,text});
+    api.spark(pos.x,pos.y);
+  }
+  const found=()=>ASKED.filter(id=>w.marks.includes(id)).length;
+  function carry(){
+    if(!w.marks.includes('transport'))leave('transport','깎인 곳에서 쌓인 곳까지, 물이 흙을 옮긴 길이야.');
+    paintTargets();api.save();check();
+  }
+  function tap(id){
+    const want=asked();
+    if(finished||!want||time<.95||w.marks.includes(id)||(typeof document!=='undefined'&&document.querySelector('dialog[open]')))return;
+    if(id!==want){api.sound?.('retry');api.say('그곳에서 어떤 변화가 일어났는지 다시 살펴봐.');return;}
+    hover=null;leave(id,'물이 흐르기 전과 뒤를 비교하며 직접 눌러 찾은 '+RIVER_MARKS[id].label+' 흔적이야.');
+    api.sound?.('place');api.counter(found(),2,'변화 기록');
+    if(asked()){paintTargets();api.save();guide(...ASK[asked()]);}
+    else carry();
   }
   if(scene.game?.canvas){
     const canvas=scene.game.canvas;
@@ -253,20 +330,33 @@ function markResults(scene,api) {
         const area=hit.input.hitArea,radius=Math.max(46,24/scale);
         if('radius'in area)area.radius=radius;else area.setTo(46-radius,46-radius,radius*2,radius*2);
       }
-      for(const {badge}of badges){const size=Math.max(148,48/scale);badge.setSize(size,size);badge.input.hitArea.setSize(size,size);}
     };
-    const resize=new ResizeObserver(fitTargets);resize.observe(canvas);fitTargets();api.listenCleanup(()=>resize.disconnect());
+    const resize=new ResizeObserver(fitTargets);resize.observe(canvas);fitTargets();
+    // Keyboard twin of the taps: 1, 2, 3 pick the circles from the top of the hill down.
+    const previousLabel=canvas.getAttribute('aria-label'),order=Object.keys(RIVER_MARKS);
+    canvas.tabIndex=0;canvas.setAttribute('aria-label','물이 흐른 뒤의 언덕. 숫자 1은 위쪽, 2는 가운데, 3은 아래쪽 원을 골라요.');canvas.setAttribute('aria-keyshortcuts','1 2 3');
+    const key=event=>{
+      if(event.altKey||event.ctrlKey||event.metaKey||event.repeat||!/^[1-3]$/.test(event.key)||document.querySelector('dialog[open]'))return;
+      event.preventDefault();tap(order[Number(event.key)-1]);
+    };
+    canvas.addEventListener('keydown',key);
+    api.listenCleanup(()=>{
+      resize.disconnect();canvas.removeEventListener('keydown',key);canvas.removeAttribute('tabindex');canvas.removeAttribute('aria-keyshortcuts');
+      if(previousLabel)canvas.setAttribute('aria-label',previousLabel);else canvas.removeAttribute('aria-label');
+    });
   }
   function check(){
     if(finished||w.marks.length!==3)return;
-    api.task('물에 옮겨진 흙은 어디에 쌓였을까?','언덕의 처음과 마지막 모습을 다시 살펴보고 골라 줘.');
+    guide('물에 옮겨진 흙은 어디에 쌓였을까?','언덕의 처음과 마지막 모습을 다시 살펴보고 골라 줘.');
     api.actions([
       {id:'river-reflect-foot',label:'언덕 아래쪽',onClick(){if(finished)return;finished=true;d.reflection='foot';api.save();api.finish('흙은 깎이고 물과 함께 옮겨져 언덕 아래쪽에 쌓였어.');}},
       {id:'river-reflect-top',label:'언덕 위쪽',onClick(){api.say('물이 흐른 뒤 흙이 모인 곳을 다시 살펴봐.');}}
     ]);
   }
-  render();api.counter(w.marks.length,3,'변화 기록');check();
-  return {destroy(){api.save();}};
+  render();api.counter(found(),2,'변화 기록');
+  // A save from the earlier label game may hold both places without the carried path: finish it the same way.
+  if(!asked()&&w.marks.length<3)carry();else check();
+  return {tap,destroy(){api.save();}};
 }
 
 function field(scene,api) {

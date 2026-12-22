@@ -2622,5 +2622,17 @@ export const guideRecordings={
     "text": "벽이나 통로 밖으로 갈 수 없어. 멈췄어. 기록은 그대로야. 다른 길로 천천히 돌아가자.",
     "voice": "elevenlabs-hun",
     "duration": 6.87
+  },
+  "guide-speech-209": {
+    "file": "el/guide-speech-209.mp3",
+    "text": "물이 흐른 뒤 흙이 깎인 곳을 찾아 눌러 봐.",
+    "voice": "elevenlabs-hun",
+    "duration": 3.68
+  },
+  "guide-speech-210": {
+    "file": "el/guide-speech-210.mp3",
+    "text": "깎인 곳을 기록했어. 이번에는 흙이 쌓인 곳을 찾아 눌러 봐.",
+    "voice": "elevenlabs-hun",
+    "duration": 4.88
   }
 };

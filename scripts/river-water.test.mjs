@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {setup} from '../src/adventure/river.js';
 import {riverScene,sceneSVG} from '../src/observation-scenes.js';
 import {riverFlowPoint,riverSurface,riverDeposit,riverFlowProfile,depositedGrains} from '../src/river-water.js';
+import {riverMarkValid} from '../src/learning-model.js';
 
-function experiment({prediction=true,completed=false,phase=0}={}){
-  const drags=[],records=[],actions={},heroes=[];let auto,finishCount=0,saves=0,stops=0;
+function experiment({prediction=true,completed=false,phase=0,marks}={}){
+  const drags=[],records=[],actions={},heroes=[],texts=[];let auto,finishCount=0,saves=0,stops=0;
   const object=(x=0,y=0)=>{
     const state={x,y,active:true,visible:true,artwork:null,caption:null};
     let proxy;
@@ -17,9 +18,9 @@ function experiment({prediction=true,completed=false,phase=0}={}){
     }});return proxy;
   };
   const scene={add:{graphics:()=>object(),circle:(x,y)=>object(x,y),container:(x,y)=>object(x,y),image:(x,y)=>object(x,y)},textures:{exists:()=>false},load:{once(){},off(){},image(){},start(){},isLoading:()=>false},sys:{isActive:()=>true}};
-  const data={evidence:{},runs:[],...(prediction?{prediction:{x:.75,y:.65}}:{})},work={pour:completed?1:0,sweeps:[]};
+  const data={evidence:{},runs:[],...(prediction?{prediction:{x:.75,y:.65}}:{})},work={pour:completed?1:0,sweeps:[],...(marks?{marks}:{})};
   const api={step:0,phase,data,work,completed,
-    image:(_key,x,y)=>object(x,y),hero:(...args)=>{heroes.push(args);return object();},text:(_text,x,y)=>object(x,y),
+    image:(_key,x,y)=>object(x,y),hero:(...args)=>{heroes.push(args);return object();},text:(text,x,y)=>{texts.push(text);return object(x,y);},
     save:()=>saves++,task(){},say(){},counter(){},sound(){},spark(){},range:()=>({value:100}),
     drag:(o,handlers)=>drags.push({o,handlers}),
     actions:list=>{for(const key of Object.keys(actions))delete actions[key];for(const a of list)actions[a.id]=a.onClick;},
@@ -28,7 +29,7 @@ function experiment({prediction=true,completed=false,phase=0}={}){
   };
   const hooks=setup(scene,api);
   const advance=frames=>{for(let i=0;i<frames;i++)hooks.update(i*16,16);};
-  return {data,work,auto,hooks,drags,actions,records,heroes,advance,counts:()=>({finishCount,saves,stops})};
+  return {data,work,auto,hooks,drags,actions,records,heroes,texts,advance,counts:()=>({finishCount,saves,stops})};
 }
 
 test('the first experiment starts without a prediction flag and keeps answers for the learner',()=>{
@@ -140,20 +141,46 @@ test('shallow flowing sheets drain away and leave erosion with sediment at the f
   assert.ok(end.some(p=>p.asset==='art/river-sediment-fan-v1'));
 });
 
-test('observation labels snap only to their matching empty circle and require a learner conclusion',()=>{
-  const e=experiment({prediction:false,phase:2});
-  assert.equal(e.drags.length,3);
-  const marks=[{x:.27,y:.38},{x:.53,y:.55},{x:.82,y:.72}];
-  const first=e.drags[0];first.o.setPosition(150+marks[1].x*900,120+marks[1].y*400);
-  assert.equal(first.handlers.onDrop(first.o,first.o.x,first.o.y),false);
-  assert.equal(e.records.length,0);
-  for(const [i,{o,handlers}]of e.drags.entries()){
-    o.setPosition(150+marks[i].x*900,120+marks[i].y*400);
-    assert.equal(handlers.onTap(o,o.x,o.y),true);
+test('both pours show what stays the same and the one thing that changes before any water runs',()=>{
+  for(const phase of [0,1]){
+    const e=experiment({prediction:false,phase});
+    for(const word of ['같은 조건','바꾼 조건','흙','언덕','물 적게','물 많이'])assert.ok(e.texts.includes(word),word+' in phase '+phase);
+    assert.equal(e.work.pour,0);assert.equal(e.records.length,0);
   }
-  assert.equal(e.records.length,3);assert.equal(e.counts().finishCount,0);
+});
+
+test('one tap on the cut place and one on the pile leave the evidence, then the learner concludes',()=>{
+  const e=experiment({prediction:false,phase:2});
+  assert.equal(e.drags.length,0);
+  // The cut place is asked first: the pile and the path in between are not accepted yet.
+  e.hooks.tap('deposit');e.hooks.tap('transport');assert.equal(e.records.length,0);
+  e.hooks.tap('erosion');e.hooks.tap('erosion');
+  assert.deepEqual(e.records.map(r=>r.id),['river-erosion']);assert.equal(e.actions['river-reflect-foot'],undefined);
+  e.hooks.tap('transport');assert.equal(e.records.length,1);
+  e.hooks.tap('deposit');e.hooks.tap('deposit');
+  assert.deepEqual(e.records.map(r=>r.id),['river-erosion','river-deposit','river-transport']);
+  assert.deepEqual(e.work.marks,['erosion','deposit','transport']);
+  for(const r of e.records)assert.equal(riverMarkValid(r.claim,r.point,r.time),true,r.id);
+  assert.equal(e.counts().finishCount,0);
   e.actions['river-reflect-top']();assert.equal(e.counts().finishCount,0);
   e.actions['river-reflect-foot']();assert.equal(e.counts().finishCount,1);assert.equal(e.data.reflection,'foot');
+});
+
+test('saves from the earlier label game keep their marks and finish the same way',()=>{
+  // Only the carried-soil label was placed: both places are still asked, and nothing is recorded twice.
+  const partial=experiment({prediction:false,phase:2,marks:['transport']});
+  partial.hooks.tap('erosion');partial.hooks.tap('deposit');
+  assert.deepEqual(partial.work.marks,['transport','erosion','deposit']);
+  assert.deepEqual(partial.records.map(r=>r.id),['river-erosion','river-deposit']);
+  assert.equal(typeof partial.actions['river-reflect-foot'],'function');
+  // Both places were placed but not the path: the path is filled in and the conclusion is offered at once.
+  const places=experiment({prediction:false,phase:2,marks:['deposit','erosion']});
+  assert.deepEqual(places.work.marks,['deposit','erosion','transport']);
+  assert.deepEqual(places.records.map(r=>r.id),['river-transport']);
+  assert.equal(typeof places.actions['river-reflect-foot'],'function');
+  // All three were placed: nothing new is recorded and taps change nothing.
+  const all=experiment({prediction:false,phase:2,marks:['erosion','transport','deposit']});
+  all.hooks.tap('erosion');assert.equal(all.records.length,0);assert.equal(typeof all.actions['river-reflect-foot'],'function');
 });
 
 test('water amounts have unmistakably different spray density and ground-flow widths',()=>{

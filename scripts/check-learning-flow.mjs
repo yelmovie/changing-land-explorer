@@ -30,10 +30,8 @@ async function stroke(...points){
  for(const p of rest)await page.mouse.move(p.x,p.y,{steps:12});
  await page.mouse.up();await page.waitForTimeout(120);
 }
-async function riverMarks(){for(const [i,[id,mark]]of Object.entries(RIVER_MARKS).entries()){
- if(width<1000){await tap(275+i*325,535);await tap(150+mark.x*900,120+mark.y*400);}
- else await stroke({x:275+i*325,y:535},{x:150+mark.x*900,y:120+mark.y*400});
-}}
+// One tap on the cut place, then one on the pile; the carried path is recorded from those two.
+async function riverMarks(){for(const id of ['erosion','deposit']){const mark=RIVER_MARKS[id];await tap(150+mark.x*900,120+mark.y*400);}}
 async function fieldPoints(side){for(const p of FIELD_POINTS.filter(p=>p.side===side))await tap(p.x*1.2,p.y*640/560);}
 async function riverLinks(){
  const slots=[205,405,795,995];
