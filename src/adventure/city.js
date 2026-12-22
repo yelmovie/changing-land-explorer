@@ -212,9 +212,10 @@ export function setup(scene,api){
     g.fillStyle(on?0xffe3a0:dragging?0xfff1c9:0xfffaf0,on?1:ready?.95:.6).fillRoundedRect(left,top,width,slotH,16);
     if(on)g.lineStyle(5,0xe08a2a,1).strokeRoundedRect(left,top,width,slotH,16);
     else dashed(g,left,top,width,slotH,ready?0xd29a3a:0xb8a984,ready?1:.7);
-    slotLabels[j].setText(on?'여기에 놓기!':ready?'▼ 여기에 카드 놓기':'카드 놓는 자리').setColor(on?'#7a3f1a':ready?'#8a5a1f':'#9a917c');
+    slotLabels[j].setText(on?'여기에 놓기!':ready?'▼ 여기에 놓기':'').setColor(on?'#7a3f1a':ready?'#8a5a1f':'#9a917c');
    });
-   trayTitle.setText(completed?'✓ 두 기록을 알맞은 사진 아래에 모두 놓았어요!':ready?'② 카드를 끌어서 알맞은 사진 아래 빈칸에 놓아요 · 맞지 않는 카드도 하나 있어요':'① 먼저 위의 사진 두 장을 하나씩 눌러 살펴봐요');
+   // River's line and the photo badges already say what to do; the tray keeps only what they do not (one card fits nowhere).
+   trayTitle.setText(completed?'✓ 두 기록을 알맞은 사진 아래에 모두 놓았어요!':ready?'맞지 않는 카드도 하나 있어요':'');
   }
   function slotAt(point){return slots.findIndex(p=>inBox(point.x,point.y,p.x,slotY,p.w+40,slotH+70));}
   function seat(card,j,animate){
@@ -280,7 +281,7 @@ export function setup(scene,api){
    }
    captions.forEach((caption,j)=>{
     const seen=w.seen[j?'after':'before'];
-    caption.setText(seen?(farm?'✓ '+descriptions[j]:'✓ 살펴봤어요'):farm?'':'눌러 보기 ›');
+    caption.setText(seen?(farm?'✓ '+descriptions[j]:'✓'):farm?'':'눌러 보기 ›'); // the badge turning green with a tick already says "seen"
     if(!farm)caption.setBackgroundColor?.(seen?'#2f7a55':'#b8652e');
    });
    const ready=w.seen.before&&w.seen.after;

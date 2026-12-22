@@ -465,8 +465,8 @@ function connectField(scene,api){
   const groupLabel=(text,x)=>api.text(text,x,351,23,'#fffaf0').setBackgroundColor('#24594b').setPadding(14,5);
   groupLabel('상류',305);groupLabel('하류',895);
   const places=scene.add.graphics();
-  const ghosts=slots.map(({x,y})=>api.text('카드 놓는 곳',x,y,21,'#31574a'));
-  const flagHint=api.text('카드 네 장을 먼저 놓아 줘',flagSpot.x,224,22,'#204b42').setBackgroundColor('#fff9e9').setPadding(8,5);
+  // The painted holders and dashed outlines show the empty slots; the flag sign appears only once it can be used.
+  const flagHint=api.text('여기에 깃발 꽂기',flagSpot.x,224,22,'#204b42').setBackgroundColor('#fff9e9').setPadding(8,5);
   function dashed(x,y,w,h){
     for(let k=0;k<w;k+=16){const end=Math.min(w,k+9);places.lineBetween(x+k,y,x+end,y);places.lineBetween(x+k,y+h,x+end,y+h);}
     for(let k=0;k<h;k+=16){const end=Math.min(h,k+9);places.lineBetween(x,y+k,x,y+end);places.lineBetween(x+w,y+k,x+w,y+end);}
@@ -481,7 +481,6 @@ function connectField(scene,api){
         places.lineStyle(active?4:2,active?0x9a632c:0x557e6d,.96);
         dashed(x-slotWidth/2,y-slotHeight/2,slotWidth,slotHeight);
       }
-      ghosts[i].setVisible(!occupied);
     }
     if(!w.deposition){
       const {x,y}=flagSpot,active=allCards();
@@ -492,7 +491,7 @@ function connectField(scene,api){
         places.lineBetween(x+74*Math.cos(a),y+33*Math.sin(a),x+74*Math.cos(b),y+33*Math.sin(b));
       }
     }
-    flagHint.setVisible(!w.deposition).setText(allCards()?'여기에 깃발 꽂기':'카드 네 장을 먼저 놓아 줘');
+    flagHint.setVisible(!w.deposition&&allCards());
     if(!w.deposition)flag.setAlpha(allCards()?1:.68);
   }
   function slotAt(x,y){

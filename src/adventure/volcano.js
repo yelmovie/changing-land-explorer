@@ -324,8 +324,8 @@ function compare(scene,api){
     api.text(row.title,147,y,22,'#49684b',112);
     for(const side of ['left','right']){
       const x=side==='left'?400:835;
+      // The column heading (내 모형 / 실제 화산) and the row title already name each empty cell; no placeholder words.
       api.panel(x,y,340,116,0xe7eedc,.55);
-      api.text(side==='left'?'모형 기록 놓기':'화산 설명 놓기',x,y,21,'#69775e');
       cells.push({row,side,x,y,id:row.id+'-'+side});
     }
   });
