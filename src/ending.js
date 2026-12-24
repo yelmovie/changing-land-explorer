@@ -85,7 +85,7 @@ export function renderFinal(mode='assembly'){
      </article>
     </div>
     <p class="cert-note">인쇄한 뒤 학교·반·번호·이름을 직접 적어요.</p>
-    <div class="certificate-tools">${btn('인증서 인쇄 / PDF 저장','print','primary')}${btn('PNG 저장','cert-png')}${btn('탐험 기록으로','ending-back')}</div>
+    <div class="certificate-tools">${btn('인증서 인쇄 / PDF 저장','print','primary')}${btn('PNG 저장','cert-png')}${btn('닫기','ending-back')}</div>
    </main>`,'final');
   mountCertificateWax($('.certificate'),{label:'지오밸리\n탐험 인증',onImpact:()=>playCue('hit-heavy')});
   $('#print').onclick=()=>window.print();

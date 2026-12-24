@@ -161,9 +161,12 @@ async function finalChallenge(){
  await page.locator('#final-connect').click();await page.locator('#story-skip').click();await page.waitForSelector('#certificate');
  await page.screenshot({path:`${out}/flow-ending.png`,animations:'disabled'});
  await page.locator('#certificate').click();await page.waitForSelector('.certificate');
- await page.getByLabel('인증서에 쓸 별명').fill('복구 검증 탐험가');
+ // The name is handwritten after printing; the screen offers print, PNG and close.
  await page.screenshot({path:`${out}/flow-certificate.png`,animations:'disabled'});
  assert.equal(await page.locator('#print').count(),1);
+ assert.equal((await page.locator('#ending-back').innerText()).trim(),'닫기');
+ await page.locator('#ending-back').click();await page.waitForSelector('#certificate');
+ await page.locator('#certificate').click();await page.waitForSelector('.certificate');
 }
 try{
  await page.goto(process.env.CHECK_URL||'http://localhost:5177');await page.waitForSelector('#settings');
