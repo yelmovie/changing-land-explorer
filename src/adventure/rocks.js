@@ -258,17 +258,26 @@ export function setup(scene,api){
    api.counter(done?1:0,1,'새 표본 분류');
    if(done&&!finished){finished=true;api.finish('앞에서 기록한 두 특징을 비교해 '+r.name+'의 이름을 알아냈어.');}
   }
+  // The learner attaches the reason: which recorded feature they matched. Both features still go on record for the specimen.
+  function askReason(type){
+   specimen.setPosition(bins[type].x,bins[type].y-9).setDisplaySize(146,98).disableInteractive();
+   api.say('무엇을 보고 이 표본함을 골랐어? 하나를 눌러 붙여 줘.');
+   api.actions([r.color,r.grain].map(claim=>({id:'rock-reason-'+(claim===r.color?'color':'grain'),label:FEATURES[claim],onClick(){
+    if(finished||hasRockEvidence(d,r.id))return;
+    const claims=[claim,claim===r.color?r.grain:r.color];
+    d.rockProofs[r.id]=claims;
+    for(const c of claims)api.record({id:'rock-'+r.id+'-'+c,kind:'rock',sample:r.id,claim:c,asset:r.asset,label:r.name+' · '+FEATURES[c],reference:ref.id,comparison:true,text:c===claim?'내가 이 특징을 보고 '+names[type]+' 표본함을 골랐어.':'기준 표본의 '+FEATURES[c]+' 기록과 새 표본을 비교했어.'});
+    api.actions([]);api.spark(bins[type].x,bins[type].y);api.save();check();
+   }})));
+  }
   if(already)specimen.setPosition(bins[r.type].x,bins[r.type].y-9).setDisplaySize(146,98);
+  else if(w.classified&&d.rockNames[r.id]===r.type)askReason(r.type);
   else api.drag(specimen,{onDrop(_obj,x,y){
    const type=Object.keys(bins).find(key=>near(x,y,bins[key].x,bins[key].y,246,165));
    if(!type){api.say('새 돌을 양쪽 표본함 중 한 곳에 끌어 놓아 줘.');return false;}
    if(!ROCKS.slice(0,2).every(base=>hasRockEvidence(d,base.id))){api.say('앞 활동에서 기준 표본 두 개의 관찰 기록을 먼저 남겨 줘.');return false;}
    if(type!==r.type){api.say('새 돌의 전체 색과 알갱이가 어느 기록과 더 가까운지 다시 비교해 봐.');return false;}
-   const claims=[r.color,r.grain];
-   d.rockNames[r.id]=type;d.rockProofs[r.id]=claims;w.classified=true;
-   specimen.setPosition(bins[type].x,bins[type].y-9).setDisplaySize(146,98).disableInteractive();
-   for(const claim of claims)api.record({id:'rock-'+r.id+'-'+claim,kind:'rock',sample:r.id,claim,asset:r.asset,label:r.name+' · '+FEATURES[claim],reference:ref.id,comparison:true,text:'기준 표본의 '+FEATURES[claim]+' 기록과 새 표본을 비교했어.'});
-   api.spark(bins[type].x,bins[type].y);api.save();check();return true;
+   d.rockNames[r.id]=type;w.classified=true;api.save();askReason(type);return true;
   }});
   check();
  }

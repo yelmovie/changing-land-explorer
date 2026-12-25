@@ -47,7 +47,7 @@ async function rub(){for(const cx of [440,840])await stroke(...[170,250,330,410]
 async function sortRocks(){
  await stroke({x:780,y:225},{x:1060,y:275});await stroke({x:420,y:225},{x:140,y:275});
 }
-async function classifyRock(x){await stroke({x:600,y:316},{x,y:459});}
+async function classifyRock(x){await stroke({x:600,y:316},{x,y:459});await page.locator('#rock-reason-grain').click();}
 async function cityCompare(phase){
  if(phase===1){const range=page.getByRole('slider',{name:'관찰할 시기'});await range.press('Home');await range.press('End');}
  else {await tap(300,260);await tap(900,260);}
@@ -182,7 +182,7 @@ try{
  await page.locator('#observation-auto').click();await page.waitForSelector('#next.ready',{timeout:15000});await next();
  const timeline=page.getByRole('slider',{name:'실험 시간'});await timeline.press('Home');await timeline.press('End');
  await riverMarks();
- await page.locator('#river-reflect-foot').click();await concept();await settle();
+ await concept();await settle();
  await fieldPoints('upper');await next();await fieldPoints('lower');await next();await riverLinks();await doneStage(0);
  await enter(1);await assemble();await next();await stroke({x:957,y:185},{x:957,y:340});await page.waitForSelector('#next.ready',{timeout:15000});await next();await trace();await concept();await settle();
  await volcanoOutputs();await next();await volcanoLinks();await next();await volcanoLinks();await doneStage(1);

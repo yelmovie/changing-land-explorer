@@ -134,8 +134,12 @@ test('new rock classification compares the existing reference records without an
  const evidence=Object.fromEntries(ROCKS.slice(0,2).flatMap(r=>[r.color,r.grain].map(claim=>[`rock-${r.id}-${claim}`,{claim}])));
  const h=harness(rocks,1,1,{data:{evidence}}),drop=h.drags[0].h.onDrop;
  assert.equal(h.auto,undefined);assert.equal(drop(null,955,459),false);assert.equal(h.counts().records,0);
- assert.equal(drop(null,245,459),true);assert.equal(h.counts().finishes,1);
+ assert.equal(drop(null,245,459),true);assert.equal(h.counts().finishes,0);
+ // The learner attaches the feature they matched; both features stay on record and the chosen one carries their reason.
+ assert.deepEqual(Object.keys(h.actions),['rock-reason-color','rock-reason-grain']);h.actions['rock-reason-grain']();
+ assert.equal(h.counts().finishes,1);assert.deepEqual(h.data.rockProofs[2],['fine','dark']);
  assert.equal(h.data.evidence['rock-2-dark'].reference,0);assert.equal(h.data.evidence['rock-2-fine'].comparison,true);
+ assert.match(h.data.evidence['rock-2-fine'].text,/내가 이 특징을 보고/);assert.doesNotMatch(h.data.evidence['rock-2-dark'].text,/내가/);
 });
 for(const phase of [0,1,2])test('safety '+phase+' requires direct movement instead of autoplay',()=>{
  const h=harness(safety,1,phase);assert.equal(h.auto,undefined);h.press();h.tick(3000);assert.equal(h.counts().finishes,0);h.destroy();

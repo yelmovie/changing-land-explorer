@@ -149,7 +149,7 @@ test('both pours show what stays the same and the one thing that changes before 
   }
 });
 
-test('one tap on the cut place and one on the pile leave the evidence, then the learner concludes',()=>{
+test('one tap on the cut place and one on the pile leave the evidence, and the found pile becomes the summary',()=>{
   const e=experiment({prediction:false,phase:2});
   assert.equal(e.drags.length,0);
   // The cut place is asked first: the pile and the path in between are not accepted yet.
@@ -161,9 +161,9 @@ test('one tap on the cut place and one on the pile leave the evidence, then the 
   assert.deepEqual(e.records.map(r=>r.id),['river-erosion','river-deposit','river-transport']);
   assert.deepEqual(e.work.marks,['erosion','deposit','transport']);
   for(const r of e.records)assert.equal(riverMarkValid(r.claim,r.point,r.time),true,r.id);
-  assert.equal(e.counts().finishCount,0);
-  e.actions['river-reflect-top']();assert.equal(e.counts().finishCount,0);
-  e.actions['river-reflect-foot']();assert.equal(e.counts().finishCount,1);assert.equal(e.data.reflection,'foot');
+  // No second question about where the soil piled up: the learner already found it.
+  assert.equal(e.actions['river-reflect-foot'],undefined);assert.equal(e.actions['river-reflect-top'],undefined);
+  assert.equal(e.counts().finishCount,1);assert.equal(e.data.reflection,'foot');
 });
 
 test('saves from the earlier label game keep their marks and finish the same way',()=>{
@@ -172,15 +172,15 @@ test('saves from the earlier label game keep their marks and finish the same way
   partial.hooks.tap('erosion');partial.hooks.tap('deposit');
   assert.deepEqual(partial.work.marks,['transport','erosion','deposit']);
   assert.deepEqual(partial.records.map(r=>r.id),['river-erosion','river-deposit']);
-  assert.equal(typeof partial.actions['river-reflect-foot'],'function');
-  // Both places were placed but not the path: the path is filled in and the conclusion is offered at once.
+  assert.equal(partial.counts().finishCount,1);assert.equal(partial.data.reflection,'foot');
+  // Both places were placed but not the path: the path is filled in and the summary follows at once.
   const places=experiment({prediction:false,phase:2,marks:['deposit','erosion']});
   assert.deepEqual(places.work.marks,['deposit','erosion','transport']);
   assert.deepEqual(places.records.map(r=>r.id),['river-transport']);
-  assert.equal(typeof places.actions['river-reflect-foot'],'function');
+  assert.equal(places.counts().finishCount,1);
   // All three were placed: nothing new is recorded and taps change nothing.
   const all=experiment({prediction:false,phase:2,marks:['erosion','transport','deposit']});
-  all.hooks.tap('erosion');assert.equal(all.records.length,0);assert.equal(typeof all.actions['river-reflect-foot'],'function');
+  all.hooks.tap('erosion');assert.equal(all.records.length,0);assert.equal(all.counts().finishCount,1);
 });
 
 test('water amounts have unmistakably different spray density and ground-flow widths',()=>{

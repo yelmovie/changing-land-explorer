@@ -33,7 +33,7 @@ try{
  await p.locator('#next').tap();await p.locator('.river-observation').waitFor();assert.equal(await p.locator('#river-choose-label,#river-grain-guide,.adventure-range .range-jump').count(),0);
  const time=p.getByRole('slider',{name:'실험 시간'});await time.press('Home');assert.equal(await time.inputValue(),'0');await time.press('End');assert.equal(await time.inputValue(),'100');
  for(const id of ['erosion','deposit']){const mark=RIVER_MARKS[id];await tap(150+mark.x*900,120+mark.y*400);}
- await p.locator('#river-reflect-foot').tap();await p.locator('dialog video').waitFor();await p.locator('#concept-continue').tap();await p.locator('.river-field-observation').waitFor();results.conceptOpensOnCompletion=true;
+ await p.locator('dialog video').waitFor();await p.locator('#concept-continue').tap();await p.locator('.river-field-observation').waitFor();results.conceptOpensOnCompletion=true;
  await p.locator('#settings').tap();await p.locator('#admin-setting').evaluate(e=>e.click());await p.locator('#preview-nav').waitFor();
  await p.evaluate(async()=>{const m=await import('/src/main.js');m.state().drafts.city={step:0,passed:[],data:{}};await m.enter(3,0);});await ready();assert.equal(await p.locator('#observation-speed').count(),0);await auto.tap();
  await p.waitForFunction(()=>document.querySelector('#observation-auto').getAttribute('aria-pressed')==='false',null,{timeout:10000});

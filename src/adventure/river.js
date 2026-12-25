@@ -345,13 +345,10 @@ function markResults(scene,api) {
       if(previousLabel)canvas.setAttribute('aria-label',previousLabel);else canvas.removeAttribute('aria-label');
     });
   }
+  // The learner already found where the soil piled up, so that spot becomes the summary instead of a second question.
   function check(){
     if(finished||w.marks.length!==3)return;
-    guide('물에 옮겨진 흙은 어디에 쌓였을까?','언덕의 처음과 마지막 모습을 다시 살펴보고 골라 줘.');
-    api.actions([
-      {id:'river-reflect-foot',label:'언덕 아래쪽',onClick(){if(finished)return;finished=true;d.reflection='foot';api.save();api.finish('흙은 깎이고 물과 함께 옮겨져 언덕 아래쪽에 쌓였어.');}},
-      {id:'river-reflect-top',label:'언덕 위쪽',onClick(){api.say('물이 흐른 뒤 흙이 모인 곳을 다시 살펴봐.');}}
-    ]);
+    finished=true;d.reflection='foot';api.save();api.finish('흙은 깎이고 물과 함께 옮겨져 언덕 아래쪽에 쌓였어.');
   }
   render();api.counter(found(),2,'변화 기록');
   // A save from the earlier label game may hold both places without the carried path: finish it the same way.
