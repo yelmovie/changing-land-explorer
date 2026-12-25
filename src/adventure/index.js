@@ -52,7 +52,8 @@ export function mount(ctx) {
   let restarting=false,focusInstruction=false,autoplayNext=false;
   let sceneCleanups=[];
   let hintIndex=0,initialHint='';
-  let misses=0,quietTimer=0,autoShown=0,autoCue='',said=0,missSaid=-1,hintOverride=null;
+  // gate: the scene's wrong-pick lock (miss-lock.js). While it is shut no hint or pick prompt covers its line.
+  let misses=0,quietTimer=0,autoShown=0,autoCue='',said=0,missSaid=-1,hintOverride=null,gate=null;
   ctx.root.innerHTML='<div class="phaser-stage" id="phaser-stage"></div><div class="stage-loader" role="status">리버가 탐험 도구를 꺼내고 있어요…</div><div id="quest-meter" role="status"></div>';
   const next=$('#next');
   const narration=$('.river-narrator>div',page);
@@ -206,7 +207,7 @@ export function mount(ctx) {
   const more=document.createElement('button');more.type='button';more.id='hint-more-inline';more.className='secondary hint-more-inline';more.textContent='더 알려줘';more.hidden=true;
   $('#speech').after(more);
   function autoHint(level){
-    if(closed||phaseDone||!level||document.hidden||document.querySelector('dialog[open]'))return;
+    if(closed||phaseDone||!level||gate?.locked||document.hidden||document.querySelector('dialog[open]'))return;
     const cues=hintCues();if(!cues?.length||level<=autoShown||autoShown>=cues.length)return;
     autoShown=Math.min(level,cues.length);hintIndex=autoShown-1;
     recordHint(chapter.work[chapter.phase]??={},ctx.s.id,ctx.step,chapter.phase,hintIndex,hintOverride?.kinds?.[hintIndex]);ctx.save();
@@ -292,7 +293,7 @@ export function mount(ctx) {
           if(config&&object.active){scene.tweens.killTweensOf(object);object.setPosition(at.x,at.y);config.onMove?.(object,at.x,at.y,at);const before=said,accepted=(config.onTap||config.onDrop)?.(object,object.x,object.y,at)===true;if(!accepted&&object.active)object.setPosition(home.x,home.y);if(accepted)misses=0;else if(said!==before&&missSaid!==said)miss();ctx.sound(accepted?'place':'retry');}
         }else if(!moved&&pressed){
           const action=draggables.get(pressed)?.onPick;
-          if(action){clearSelection();action();}else select(pressed);
+          if(action){clearSelection();action();}else if(gate?.locked)gate.blocked();else select(pressed);
         }
         pressed=null;
       });
@@ -308,7 +309,9 @@ export function mount(ctx) {
         task(title,hint,lead=false){ctx.instruction(title);ctx.say(initialHint||lead?hint:ACTION_CUES[ctx.s.id][ctx.step][phase]);initialHint=hint;},
         hints(set){if(hintOverride?.cues===set?.cues)return;hintOverride=set||null;hintIndex=0;autoShown=0;misses=0;more.hidden=true;},
         miss:noteMiss,
-        say(text,success=false){said++;ctx.say(text);if(success)ctx.chime();},
+        lockGate(lock){gate=lock;},
+        // quiet: a line that is not a reply to a guess (a locked pick, 2026-12-26), so it is not counted as a miss.
+        say(text,success=false,quiet=false){if(!quiet)said++;ctx.say(text);if(success)ctx.chime();},
         counter(done,total,label){
           const key=label+' '+Math.min(done,total)+' / '+total;
           if(key===meterText)return;

@@ -3,6 +3,7 @@ import {CITY_SITES} from '../learning-model.js';
 import {CITY_POINTS,CITY_OBSERVATIONS as OBSERVATIONS,cityTimeLabel,cityScene,paintScene,cityEvidence} from '../observation-scenes.js';
 import {AIRPORT_CLIPS} from '../airport-clips.js';
 import {cityPosterAsset} from '../stage-art.js';
+import {missLock} from './miss-lock.js';
 
 const SITE_X=CITY_POINTS.map(p=>p.x),SITE_Y=CITY_POINTS.map(p=>p.y);
 const POSTER_CAPTIONS=[
@@ -20,6 +21,8 @@ const inBox=(x,y,cx,cy,w,h)=>Math.abs(x-cx)<w/2&&Math.abs(y-cy)<h/2;
 const FARM_VIEW={x:144,y:86,w:912,h:300};
 // Drop places sit inside each photo panel, right under the time they belong to.
 export const citySlots=index=>index===1?{y:452,h:60,list:[{x:372,w:420},{x:828,w:420}]}:{y:442,h:60,list:[{x:300,w:440},{x:900,w:440}]};
+// Where each record card sits, left to right (2026-12-26): the before card is never first, so left-to-right placing misses.
+export const CARD_ORDER=[[1,2,0],[2,0,1],[1,0,2]];
 const WRONG_RECORD=['화산재 속을 날면 엔진이 멈출 수 있어. 그래서 비행기는 화산재가 걷힐 때까지 쉬어.','분출 직후에는 작물이 피해를 입어. 흙이 변하려면 아주 오랜 시간이 필요해.','분출 중에는 위험해서 온천에 들어갈 수 없어.'];
 
 // Painted props for this stage (scripts/prepare-city-stage-art.mjs). They are not in the shared
@@ -196,7 +199,9 @@ export function setup(scene,api){
   const slotArt=slots.map(()=>scene.add.graphics()),slotLabels=slots.map(({x})=>api.text('',x,slotY,21,'#8a7550'));
   const trayTitle=api.text('',600,517,22,'#24463a',1120);
   let range,completed=!!api.completed,display=w.wipe,motion=null,focused=false,dragging=false,hover=-1;
-  const wrongUntil=[0,0],recordCards=[];
+  const wrongUntil=[0,0],recordCards=[],lock=missLock(scene,api,{onChange:()=>paintProgress()});
+  // The picture above each slot, for the lock; the farm shows one picture at a time, so its half is seen with the bar.
+  const photoBox=slot=>farm?{x:FARM_VIEW.x+FARM_VIEW.w*(slot?.75:.25),y:FARM_VIEW.y+FARM_VIEW.h/2,w:FARM_VIEW.w/2+12,h:FARM_VIEW.h+12}:{x:300+slot*600,y:224,w:568,h:292,tx:120+slot*600,ty:72};
   function dashed(g,x,y,width,height,color,alpha){
    g.lineStyle(3,color,alpha);
    for(let i=x+10;i<x+width-10;i+=22)g.lineBetween(i,y,Math.min(i+12,x+width-10),y).lineBetween(i,y+height,Math.min(i+12,x+width-10),y+height);
@@ -228,7 +233,7 @@ export function setup(scene,api){
    api.say('기록 카드를 끌어서 알맞은 사진 아래 빈칸에 놓아 줘.');
   }
   OBSERVATIONS[index].forEach((label,j)=>{
-   const object=token(shortRecords[j],230+j*370,CARD.y,CARD.w,CARD.h);
+   const object=token(shortRecords[j],230+CARD_ORDER[index].indexOf(j)*370,CARD.y,CARD.w,CARD.h);
    // Grip dots say "this card moves".
    const grip=scene.add.graphics();grip.fillStyle(0xa58a5c,.85);
    for(let r=0;r<3;r++)for(let c=0;c<2;c++)grip.fillCircle(-CARD.w/2+20+c*9,-9+r*9,2.8);
@@ -237,9 +242,11 @@ export function setup(scene,api){
    function connect(slot,animate=false){
     if(completed||w.pairs.includes(j)||!w.seen.before||!w.seen.after)return false;
     if(w.pairs.includes(slot)){api.say('그 칸은 이미 채웠어. 다른 빈칸을 찾아봐.');return false;}
+    if(lock.blocked())return false;
     if(j===2||j!==slot){
      wrongUntil[slot]=(scene.time?.now??0)+900;paintSlots();scene.time?.delayedCall?.(950,paintSlots);
      api.say(j===2?WRONG_RECORD[index]:slot===0?'분출 당시 사진을 다시 봐. 그때는 어떤 모습이었지?':'복구된 뒤의 사진을 다시 봐. 지금은 어떤 모습이지?');
+     lock.miss('photo'+slot,photoBox(slot),farm?'막대를 움직여 빛나는 쪽 사진을 다시 봐.':'빛나는 사진을 한 번 눌러 다시 봐.',farm?'막대로 다시 보기':'눌러서 다시 보기');
      return false;
     }
     w.pairs.push(j);seat(card,j,animate);api.spark(slots[slot].x,slotY);api.save();
@@ -288,13 +295,14 @@ export function setup(scene,api){
    recordCards.forEach((card,j)=>{
     const used=w.pairs.includes(j);
     setInteraction(card,ready&&!used&&!completed);
-    card.object.setAlpha(used?1:completed?.35:ready?1:.5);
+    card.object.setAlpha(used?1:completed?.35:ready&&!lock.locked?1:.5);
    });
    paintSlots();
   }
   function set(value,collect=true){
    const bothSeen=w.seen.before&&w.seen.after;
    display=Math.max(.03,Math.min(.97,value));
+   if(display>.92)lock.look('photo0');else if(display<.08)lock.look('photo1');
    if(range){
     range.value=Math.round((1-display)*100);
     range.setAttribute?.('aria-valuetext',display>.92?labels[0]:display<.08?labels[1]:'두 모습을 비교하는 중');
@@ -335,11 +343,11 @@ export function setup(scene,api){
    pinToScene(scene,api,range,FARM_VIEW);
   }else if(!scene.game?.canvas)range=api.range('관찰할 시기',Math.round((1-w.wipe)*100),3,97,v=>set(1-Number(v)/100));
   let cardIndex=null;
-  bindKeys(scene,api,'사진 관찰: 1은 당시, 2는 이후. 기록 카드 3, 4, 5를 고른 뒤 6은 당시 칸, 7은 이후 칸.', '1 2 3 4 5 6 7',key=>{
+  bindKeys(scene,api,'사진 관찰: 1은 당시, 2는 이후. 기록 카드 3, 4, 5를 고른 뒤 6은 당시 칸, 7은 이후 칸. 잠기면 1이나 2로 사진을 다시 봐요.', '1 2 3 4 5 6 7',key=>{
    const n=Number(key);
    if(n<3){set(n===1?.97:.03);return;}
    if(!w.seen.before||!w.seen.after||completed)return false;
-   if(n<6){cardIndex=n-3;api.select(recordCards[cardIndex].object);return;}
+   if(n<6){cardIndex=CARD_ORDER[index][n-3];api.select(recordCards[cardIndex].object);return;}
    if(cardIndex!==null){recordCards[cardIndex].connect(n-6);cardIndex=null;api.deselect();}
   });
   api.actions([]);
@@ -383,11 +391,16 @@ export function setup(scene,api){
    return card.setName('city-poster-'+(good?'guide':'retry'));
   }
   const options=(index===1?[false,true]:[true,false]).map((good,i)=>({good,obj:poster(183+i*275,305,good,240,326)}));
+  // A wrong poster locks both until the eruption-time photo is looked at again; it shows only then, under the posters.
+  const lock=missLock(scene,api,{onChange:locked=>{eruption.setVisible(locked);for(const o of options)o.obj.setAlpha(locked?.55:1);}});
+  const eruption=api.image('city-eruption',320,570,206,110).setVisible(false).setName('city-eruption-look').setInteractive({useHandCursor:true});
+  eruption.on('pointerup',()=>lock.look('eruption'));
   function nearBoard(x,y){return inBox(x,y,BX,BY,PW+49,PH+47);}
   function put(option){
    if(w.poster||!option)return false;
    if(!d.evidence['city-'+s.id]?.pair){api.say('먼저 이 장소의 전후 모습을 살펴봐.');return false;}
-   if(!option.good){api.say(POSTER_RETRY[index]);return false;}
+   if(lock.blocked())return false;
+   if(!option.good){const line='빛나는 분출 당시 사진을 한 번 눌러 다시 봐.';api.say(line);lock.miss('eruption',{x:320,y:570,w:222,h:126,ty:492},line,'분출 당시 사진 다시 보기',POSTER_RETRY[index]);return false;}
    w.poster=true;api.save();api.spark(BX,BY);
    progress(true);return false;
   }
@@ -495,7 +508,7 @@ export function setup(scene,api){
    safeProgress();
   }
   let selected=null;
-  bindKeys(scene,api,'안내판: 숫자 1과 2로 포스터를 고르고 3으로 붙여요. 실내에서는 1로 창문을 닫고 2로 마스크를 써요.', '1 2 3',key=>{
+  bindKeys(scene,api,'안내판: 숫자 1과 2로 포스터를 고르고 3으로 붙여요. 잠기면 0으로 사진을 다시 봐요. 실내에서는 1로 창문을 닫고 2로 마스크를 써요.', '1 2 3',key=>{
    if(ashKey){ashKey(key);return;}
    const n=Number(key);
    if(n<3){selected=options[n-1];api.select(selected.obj);return;}

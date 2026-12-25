@@ -6,7 +6,8 @@ import fs from 'node:fs/promises';
 import {FIELD_POINTS,RIVER_MARKS,SCHOOL_PATH,SCHOOL_DRILL_PATH,OUTSIDE_PATH} from '../src/learning-model.js';
 import {MODEL_MOUTH,MODEL_FLOW} from '../src/observation-scenes.js';
 import {CLASSROOM_HAZARDS} from '../src/adventure/safety.js';
-import {citySlots} from '../src/adventure/city.js';
+import {citySlots,CARD_ORDER} from '../src/adventure/city.js';
+import {MAP_ORDER} from '../src/adventure/river.js';
 const out=process.env.CHECK_OUT||'.work/learning-verification';
 await fs.mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -35,7 +36,7 @@ async function riverMarks(){for(const id of ['erosion','deposit']){const mark=RI
 async function fieldPoints(side){for(const p of FIELD_POINTS.filter(p=>p.side===side))await tap(p.x*1.2,p.y*640/560);}
 async function riverLinks(){
  const slots=[205,405,795,995];
- for(const i of FIELD_POINTS.keys())await stroke({x:168+i*198,y:531},{x:slots[i],y:410});
+ for(const [i,p]of FIELD_POINTS.entries())await stroke({x:168+MAP_ORDER.indexOf(p.id)*198,y:531},{x:slots[i],y:410});
  await stroke({x:1045,y:518},{x:978,y:281});
  assert.match(await page.locator('#quest-meter').textContent(),/5\s*\/\s*5/);
 }
@@ -47,13 +48,14 @@ async function rub(){for(const cx of [440,840])await stroke(...[170,250,330,410]
 async function sortRocks(){
  await stroke({x:780,y:225},{x:1060,y:275});await stroke({x:420,y:225},{x:140,y:275});
 }
-async function classifyRock(x){await stroke({x:600,y:316},{x,y:459});await page.locator('#rock-reason-grain').click();}
+// C is asked about its colour (dark), D about its grains (coarse).
+async function classifyRock(x,reason){await stroke({x:600,y:316},{x,y:459});await page.locator('#rock-reason-'+reason).click();}
 async function cityCompare(phase){
  if(phase===1){const range=page.getByRole('slider',{name:'관찰할 시기'});await range.press('Home');await range.press('End');}
  else {await tap(300,260);await tap(900,260);}
- // Record cards sit at x 230/600/970 (y 584); card j belongs under photo j and the third card is the decoy.
+ // Record cards sit at x 230/600/970 (y 584) in CARD_ORDER; card j belongs under photo j and card 2 is the decoy.
  const {y,list}=citySlots(phase);
- for(const [j,from]of [230,600].entries()){
+ for(const j of [0,1]){const from=230+CARD_ORDER[phase].indexOf(j)*370;
   if(width<1000){await tap(from,584);await tap(list[j].x,y);}
   else await stroke({x:from,y:584},{x:list[j].x,y});
  }
@@ -138,7 +140,13 @@ async function doneStage(index){
  console.log('Completed and talked to resident',id);
 }
 async function enter(index){await page.evaluate(async index=>(await import('/src/main.js')).enter(index,0),index);await settle();}
-async function rockInspect(){for(const [x,y]of [[248,220],[350,285],[450,330]])await tap(x,y);for(const x of [210,465,730,1000])await tap(x,570);}
+// A is dark and fine, B light and coarse (cards at 210/465/730/1000). On A one wrong card locks the cards (2026-12-26)
+// until the lens looks at the rock again (a scan marker), then the right two go on.
+async function rockInspect(dark){
+ for(const [x,y]of [[248,220],[350,285],[450,330]])await tap(x,y);
+ if(dark){await tap(465,570);await tap(248,220);}
+ for(const x of dark?[210,730]:[465,1000])await tap(x,570);
+}
 // The 3D walk sits over the same route rules; the flat map (tools menu) takes taps in map coordinates.
 async function flatMap(){
  // Without WebGL the 3D view never mounts and the flat map already takes the taps.
@@ -195,8 +203,8 @@ try{
  await fieldPoints('upper');await next();await fieldPoints('lower');await next();await riverLinks();await doneStage(0);
  await enter(1);await assemble();await next();await tap(700,480);await stroke({x:957,y:185},{x:957,y:340});await page.waitForSelector('#next.ready',{timeout:15000});await next();await trace();await concept();await settle();
  await volcanoOutputs();await next();await volcanoLinks();await next();await volcanoLinks();await doneStage(1);
- await enter(2);await rub();await next();await rockInspect();await next();await rockInspect();await concept();await settle();
- await sortRocks();await next();await classifyRock(245);await next();await classifyRock(955);await doneStage(2);
+ await enter(2);await rub();await next();await rockInspect(true);await next();await rockInspect(false);await concept();await settle();
+ await sortRocks();await next();await classifyRock(245,'dark');await next();await classifyRock(955,'coarse');await doneStage(2);
  await enter(3);
  for(let p=0;p<3;p++){await cityCompare(p);if(p<2)await next();else await concept();}
  await settle();await notice(0);await ashSafety();await next();await notice(1);await next();await notice(2);await doneStage(3);

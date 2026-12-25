@@ -1,8 +1,9 @@
 export const BRIDGE_ART='/assets/art/river-footbridge-v1.webp';
+// Numbered in this order (2026-12-26): the checked pair is no longer 1, so pressing 1 alone does not pass.
 export const BRIDGE_SITES={
- checked:{label:'점검한 양쪽 받침',ends:[[322,128],[902,150]]},
  bank:{label:'깎이는 물가',ends:[[121,271],[701,294]]},
- sand:{label:'새로 쌓인 모래',ends:[[99,352],[840,333]]}
+ sand:{label:'새로 쌓인 모래',ends:[[99,352],[840,333]]},
+ checked:{label:'점검한 양쪽 받침',ends:[[322,128],[902,150]]}
 };
 const flow=[
  'M922 58 C730 78 478 95 332 228 S324 399 560 480 S776 523 970 551',
@@ -27,7 +28,7 @@ function slot(id,site,occupied){
 function slotTarget(id,site,index){
  const {x,y,dx,dy,angle}=layout(site);
  // Stagger the two closest markers along their slots so both stay easy to tap on small screens.
- const along=[.5,.28,.73][index];
+ const along={checked:.5,bank:.28,sand:.73}[id];
  const left=x+dx*along-SLOT_CENTER*Math.sin(angle),top=y+dy*along+SLOT_CENTER*Math.cos(angle);
  return `<button type="button" class="bridge-place" data-bridge-place="${id}" aria-label="후보 ${index+1}에 다리 놓기" style="left:${left/10}%;top:${top/5.62}%" hidden>${index+1}</button>`;
 }

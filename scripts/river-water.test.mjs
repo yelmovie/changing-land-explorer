@@ -6,7 +6,7 @@ import {riverFlowPoint,riverSurface,riverDeposit,riverFlowProfile,depositedGrain
 import {riverMarkValid} from '../src/learning-model.js';
 
 function experiment({prediction=true,completed=false,phase=0,marks}={}){
-  const drags=[],records=[],actions={},heroes=[],texts=[];let auto,finishCount=0,saves=0,stops=0;
+  const drags=[],records=[],actions={},heroes=[],texts=[];let auto,scrub,finishCount=0,saves=0,stops=0;
   const object=(x=0,y=0)=>{
     const state={x,y,active:true,visible:true,artwork:null,caption:null};
     let proxy;
@@ -21,7 +21,7 @@ function experiment({prediction=true,completed=false,phase=0,marks}={}){
   const data={evidence:{},runs:[],...(prediction?{prediction:{x:.75,y:.65}}:{})},work={pour:completed?1:0,sweeps:[],...(marks?{marks}:{})};
   const api={step:0,phase,data,work,completed,
     image:(_key,x,y)=>object(x,y),hero:(...args)=>{heroes.push(args);return object();},text:(text,x,y)=>{texts.push(text);return object(x,y);},
-    save:()=>saves++,task(){},hints(){},miss(){},say(){},counter(){},sound(){},spark(){},range:()=>({value:100}),
+    save:()=>saves++,task(){},hints(){},miss(){},say(){},counter(){},sound(){},spark(){},range:(...a)=>{scrub=a[4];return {value:100};},
     drag:(o,handlers)=>drags.push({o,handlers}),
     actions:list=>{for(const key of Object.keys(actions))delete actions[key];for(const a of list)actions[a.id]=a.onClick;},
     autoplay:config=>auto=config,stopAutoplay:()=>{stops++;auto.stop();},
@@ -29,7 +29,7 @@ function experiment({prediction=true,completed=false,phase=0,marks}={}){
   };
   const hooks=setup(scene,api);
   const advance=frames=>{for(let i=0;i<frames;i++)hooks.update(i*16,16);};
-  return {data,work,auto,hooks,drags,actions,records,heroes,texts,advance,counts:()=>({finishCount,saves,stops})};
+  return {data,work,auto,hooks,drags,actions,records,heroes,texts,advance,scrub:v=>scrub(v),counts:()=>({finishCount,saves,stops})};
 }
 
 test('the first experiment starts without a prediction flag and keeps answers for the learner',()=>{
@@ -152,11 +152,15 @@ test('both pours show what stays the same and the one thing that changes before 
 test('one tap on the cut place and one on the pile leave the evidence, and the found pile becomes the summary',()=>{
   const e=experiment({prediction:false,phase:2});
   assert.equal(e.drags.length,0);
-  // The cut place is asked first: the pile and the path in between are not accepted yet.
-  e.hooks.tap('deposit');e.hooks.tap('transport');assert.equal(e.records.length,0);
+  // The cut place is asked first: the pile is not accepted yet, and a wrong place locks the taps (2026-12-26)
+  // until the hill is seen again before the water ran.
+  e.hooks.tap('deposit');e.hooks.tap('erosion');assert.equal(e.records.length,0);
+  e.scrub(0);e.scrub(100);
   e.hooks.tap('erosion');e.hooks.tap('erosion');
   assert.deepEqual(e.records.map(r=>r.id),['river-erosion']);assert.equal(e.actions['river-reflect-foot'],undefined);
   e.hooks.tap('transport');assert.equal(e.records.length,1);
+  e.hooks.tap('deposit');assert.equal(e.records.length,1);
+  e.scrub(0);e.scrub(100);
   e.hooks.tap('deposit');e.hooks.tap('deposit');
   assert.deepEqual(e.records.map(r=>r.id),['river-erosion','river-deposit','river-transport']);
   assert.deepEqual(e.work.marks,['erosion','deposit','transport']);

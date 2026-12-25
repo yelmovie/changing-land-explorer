@@ -19,6 +19,8 @@ try{for(const [width,height]of [[915,412],[667,375],[1024,768]]){
  assert.equal((await work()).scanned.length,3);
  const wrong=correct[0]==='dark'?'light':'dark';await tap(card[wrong],570);
  assert.deepEqual((await work()).proofs,[]);
+ // 2026-12-26: the wrong card locks the cards until the lens looks at the rock again (a scan marker, or key 1).
+ if(width===1024&&phase===2)await canvas.press('1');else await tap(248,220);
  if(width===1024&&phase===2)for(const claim of correct)await canvas.press(String(Object.keys(FEATURES).indexOf(claim)+4));
  else for(const claim of correct)await tap(card[claim],570);
  await page.waitForSelector('#next.ready');assert.equal(await page.locator('dialog[open]').count(),0);
@@ -37,7 +39,9 @@ try{for(const [width,height]of [[915,412],[667,375],[1024,768]]){
   await page.mouse.move(b.x+b.width/2,b.y+316/640*b.height);await page.mouse.down();await page.mouse.move(b.x+x/1200*b.width,b.y+459/640*b.height,{steps:12});await page.mouse.up();
  };
  await drag(955);assert.equal(await page.locator('#next').isDisabled(),true);await page.waitForTimeout(150);
- await drag(245);await page.locator('#next.ready').waitFor();results.push({width,height,step:1,phase:1,referenceDrag:true,wrongRejected:true});
+ // 2026-12-26: the wrong box locks the new rock until that box's reference sample is pressed; C's reason is its dark colour.
+ {const b=await page.locator('#activity canvas').boundingBox();await page.mouse.click(b.x+955/1200*b.width,b.y+212/640*b.height);}
+ await drag(245);await page.locator('#rock-reason-dark').click();await page.locator('#next.ready').waitFor();results.push({width,height,step:1,phase:1,referenceDrag:true,wrongRejected:true});
  assert.deepEqual(errors,[]);await page.screenshot({path:`${out}/rocks-${width}.png`});await context.close();
 }
 const legacy=fresh(),data={evidence:{},rockNames:{},rockProofs:{}};

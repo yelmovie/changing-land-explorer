@@ -2,6 +2,7 @@ import {escapeHTML} from '../ui.js';
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const near=(x,y,p,r=75)=>Math.hypot(x-p.x,y-p.y)<r;
 import {observationTour} from './observation-tour.js';
+import {missLock} from './miss-lock.js';
 import {prediction} from './prediction.js';
 import {STEP_HINTS} from './hints.js';
 import {eruptionMotion,stageArt} from '../volcano-motion.js';
@@ -209,7 +210,8 @@ function trace(scene,api){
   const art=model(scene,api),scope=lens(scene,api,180,470,'나온 곳 찾기');
   const guide=scene.add.graphics(),sources=[{x:957,y:362},{...MOUTH},{x:425,y:510}];
   const sourceMarkers=sources.map((p,i)=>api.text(String(i+1),p.x,p.y,19).setDepth(2));
-  const marks=FLOW.map((p,i)=>api.text(String(i+1),p.x,p.y,19).setDepth(2));
+  // The slope dots carry no numbers and none stands out (2026-12-26): the learner follows the water from high to low.
+  const marks=FLOW.map(p=>api.text('',p.x,p.y,19).setDepth(2));
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const flowTarget=()=>w.mouth?Math.max(.035,(w.path-1)/(FLOW.length-1)):0;
   let visual=flowTarget(),finished=!!api.completed,drawing=false,down=null;
@@ -229,13 +231,12 @@ function trace(scene,api){
     marks.forEach((marker,i)=>{
       marker.setVisible(showingDots&&i>=w.path);
       if(!showingDots||i<w.path)return;
-      const {x,y}=FLOW[i],active=i===w.path;
-      guide.fillStyle(active?0xffdfa0:0xfff6db,active?1:.77).fillCircle(x,y,active?23:17);
-      guide.lineStyle(active?3:2,active?0x784936:0x876f56,.94).strokeCircle(x,y,active?23:17);
+      const {x,y}=FLOW[i];
+      guide.fillStyle(0xfff6db,.85).fillCircle(x,y,19).lineStyle(2,0x876f56,.94).strokeCircle(x,y,19);
     });
     // While the outlet is being picked the hints ask where the water first showed; the flow hints come after.
     api.hints(showingPath?null:STEP_HINTS.volcanoMouth);
-    api.task(showingPath?'물이 흐른 길을 이어 봐':'붉은 물이 나온 곳을 찾아 봐',showingPath?'꼭대기 1번부터 차례로 누르거나, 손가락으로 점을 이어 봐.':'그림에서 붉은 물이 밖으로 나온 곳의 번호를 눌러 봐.');
+    api.task(showingPath?'물이 흐른 길을 이어 봐':'붉은 물이 나온 곳을 찾아 봐',showingPath?'꼭대기 구멍에서부터 물이 흐를 점을 차례로 누르거나, 손가락으로 이어 봐.':'그림에서 붉은 물이 밖으로 나온 곳의 번호를 눌러 봐.');
     api.counter(Number(showingPath)+w.path,6,'물길 연결');
     canvas?.setAttribute('aria-label',showingPath?'물길 잇기. 꼭대기부터 숫자 1, 2, 3, 4, 5를 차례로 눌러.':'물의 출구 찾기. 1번 주사기, 2번 꼭대기 구멍, 3번 쟁반.');
   }
@@ -248,7 +249,7 @@ function trace(scene,api){
   }
   function link(index,feedback=false){
     if(!w.mouth||w.path===FLOW.length||index<0)return false;
-    if(index!==w.path){if(feedback&&index>w.path){api.say((w.path+1)+'번부터 이어 봐. 물은 높은 곳에서 낮은 곳으로 흘러.');api.miss();}return false;}
+    if(index!==w.path){if(feedback&&index>w.path){api.say(w.path?'물은 높은 곳에서 낮은 곳으로 흘러. 마지막으로 이은 점 바로 아래 점을 찾아 봐.':'물은 꼭대기 구멍에서 나왔어. 구멍에서 가장 가까운 점부터 이어 봐.');api.miss();}return false;}
     w.path++;guideDraw();api.save();
     if(w.path===FLOW.length){
       d.modelTime=1;
@@ -341,6 +342,11 @@ function compare(scene,api){
   api.text('내 모형',400,54,26);api.text('실제 화산',835,54,26);
   const smallModel=paintScene(scene,api,modelScene(d.assembly,d.modelTime??1),{x:226,y:74,scale:.29});
   const smallReal=api.image('volcano-eruption',835,167,348,186);
+  // A card put in another row locks the cards until the picture above its column is looked at again.
+  const cardsLeft=[],lock=missLock(scene,api,{onChange:locked=>{for(const [card,cell]of cardsLeft)if(!w.links.includes(cell.id))card.setAlpha(locked?.55:1);}});
+  const pictureBox=side=>({x:side==='left'?400:835,y:167,w:362,h:200});
+  for(const side of ['left','right'])scene.add.zone(pictureBox(side).x,167,348,186).setInteractive({useHandCursor:true}).setName('volcano-compare-'+side).on('pointerup',()=>lock.look(side));
+  const missRow=cell=>{const line=cell.side==='left'?'빛나는 내 모형 그림을 한 번 눌러 다시 봐.':'빛나는 실제 화산 그림을 한 번 눌러 다시 봐.';api.say(line);lock.miss(cell.side,pictureBox(cell.side),line,undefined,'카드의 내용과 관찰 주제를 다시 비교해 봐.');};
   // Both evidence pictures have the same size and corner treatment.
   if(scene.make?.graphics){for(const [picture,x]of [[smallModel,226],[smallReal,661]]){const clip=scene.make.graphics({x:0,y:0,add:false});clip.fillStyle(0xffffff).fillRoundedRect(x,74,348,186,20);picture.setMask(clip.createGeometryMask());api.listenCleanup(()=>clip.destroy());}}
   const cells=[],placements=new Map();
@@ -359,7 +365,7 @@ function compare(scene,api){
   order.forEach((cell,i)=>{
     const text=cell.row[cell.side];
     const card=api.card(text,165+i*290,584,270,104,20);
-    const fitScale=Math.min(1,108/card.height);card.setScale(fitScale);
+    const fitScale=Math.min(1,108/card.height);card.setScale(fitScale);cardsLeft.push([card,cell]);
     function place(){
       if(!d.evidence[cell.row.source]){api.say('모형 활동에서 네 관찰 기록을 먼저 남겨 줘.');return false;}
       if(!w.links.includes(cell.id))w.links.push(cell.id);
@@ -373,7 +379,12 @@ function compare(scene,api){
     }
     placements.set(cell.id,place);
     api.drag(card,{onDrop(obj,x,y){
-      if(!near(x,y,cell,125)){api.say(cell.side==='left'?'내 모형에서 직접 본 모습을 알맞은 줄에 놓아 줘.':'실제 화산의 설명을 같은 주제의 줄에 놓아 줘.');return false;}
+      if(lock.blocked())return false;
+      if(!near(x,y,cell,125)){
+        if(cells.some(other=>other!==cell&&near(x,y,other,125)))missRow(cell);
+        else api.say(cell.side==='left'?'내 모형에서 직접 본 모습을 알맞은 줄에 놓아 줘.':'실제 화산의 설명을 같은 주제의 줄에 놓아 줘.');
+        return false;
+      }
       return place();
     }});
     if(w.links.includes(cell.id))card.setPosition(cell.x,cell.y).setScale(fitScale);
@@ -381,10 +392,11 @@ function compare(scene,api){
   function check(){if(!finished&&w.links.length===4){finished=true;api.finish(same?'모형과 실제 화산은 구멍으로 물질이 나오고, 경사면을 따라 흐르는 모습이 닮았어.':'붉은 물은 용암이 아니야. 실제 화산에서는 뜨거운 용암과 여러 분출물이 나와.');}}
   api.counter(w.links.length,4,same?'같은 점 연결':'다른 점 연결');
   const chooseAction={id:'volcano-compare-choice',label:'비교 카드 골라 연결',onClick(){
+    if(lock.blocked())return;
     choicePanel(api,'연결할 관찰 카드','카드를 읽고 하나를 골라 줘. 다음 화면에서 놓을 자리를 선택해.',order.map(cell=>({id:cell.id,label:cell.row[cell.side],disabled:w.links.includes(cell.id)})),(item,close)=>{
       close();
       choicePanel(api,'어느 관찰 자리에 놓을까?',order.find(cell=>cell.id===item.id).row[order.find(cell=>cell.id===item.id).side],cells.map(cell=>({id:cell.id,label:cell.row.title+' · '+(cell.side==='left'?'내 모형':'실제 화산')})),(target,done)=>{
-        if(target.id!==item.id)return '카드의 내용과 관찰 주제를 다시 비교해 봐.';
+        if(target.id!==item.id){done();missRow(order.find(cell=>cell.id===item.id));return;}
         if(placements.get(item.id)())done();else return '모형 활동의 관찰 기록을 먼저 남겨 줘.';
       });
     });

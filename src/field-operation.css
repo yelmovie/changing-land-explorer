@@ -265,3 +265,15 @@
 @media(prefers-reduced-motion:reduce){.shake-map[data-shake-phase=running] .bridge-photo,.operation-safety-shelter.is-shaking,.shake-river,.shake-fall{animation:none}
  /* No fill animation here, so a held press shows the whole bar. */
  .shake-hold[aria-pressed=true]::after{transform:none}}
+/* 2026-12-26 look-again lock: after a wrong pick the picks dim and the picture of what happened glows until pressed once. */
+.operation-scene[data-locked] .operation-choice .operation-action,.operation-scene[data-locked] .bridge-grip {opacity:.5}
+.op-look {position:absolute;z-index:3;translate:-50% -50%;width:76px;height:76px;padding:0;border:5px solid #ffc23d;border-radius:50%;background:#fff3c433;box-shadow:0 0 0 3px #5a3a10,0 0 18px 6px #ffd66b;pointer-events:auto;cursor:pointer;touch-action:manipulation;animation:op-look 1.1s ease-in-out infinite}
+.op-look>span {position:absolute;left:50%;top:calc(100% + 6px);translate:-50% 0;white-space:nowrap;padding:3px 10px;border-radius:12px;background:#ffe7a8;color:#5a3a10;font-size:18px;font-weight:800;box-shadow:0 2px 6px #3a280f55}
+/* In the classroom River steps back just under what fell, so the tag goes above the ring there. */
+.shake-map .op-look>span {top:auto;bottom:calc(100% + 6px)}
+/* #app button rounds every button to a pill (rounded-ui.css); the frame round the whole picture stays a frame. */
+#app .op-look.is-picture {inset:6px;translate:none;width:auto;height:auto;border-radius:18px;background:transparent}
+.op-look.is-picture>span {top:auto;bottom:10px}
+.op-look:focus-visible {outline:4px solid #234d3f;outline-offset:3px}
+@keyframes op-look {50%{box-shadow:0 0 0 3px #5a3a10,0 0 4px 1px #ffd66b}}
+@media(prefers-reduced-motion:reduce){.op-look{animation:none}}

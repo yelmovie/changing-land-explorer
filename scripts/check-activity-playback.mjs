@@ -41,7 +41,9 @@ try{
  const city=await cityWork();assert.deepEqual(city.seen,{before:true,after:true});assert.deepEqual(city.pairs,[]);assert.equal(await p.locator('#next').isDisabled(),true);results.observationHandsOffToLearnerChoice=true;
  const fit=await p.locator('.adventure-footer').evaluate(e=>({height:e.clientHeight,scroll:e.scrollHeight,buttons:[...e.querySelectorAll('button,input,select')].filter(e=>e.checkVisibility()).map(e=>({id:e.id,r:e.getBoundingClientRect().toJSON()}))}));assert.ok(fit.scroll<=fit.height+2);assert.ok(fit.buttons.every(x=>x.r.bottom<=375));
  await p.screenshot({path:`${out}/city-after-observation.png`});
- await tap(230,584);await tap(900,442);assert.deepEqual((await cityWork()).pairs,[]);results.wrongAnswerStillRejected=true;
- await tap(230,584);await tap(300,442);assert.deepEqual((await cityWork()).pairs,[0]);
+ // Cards sit in CARD_ORDER (2026-12-26): the before card (0) is on the right. A wrong place locks until that photo is seen again.
+ await tap(970,584);await tap(900,442);assert.deepEqual((await cityWork()).pairs,[]);results.wrongAnswerStillRejected=true;
+ await tap(970,584);await tap(300,442);assert.deepEqual((await cityWork()).pairs,[],'locked until the photo is looked at');
+ await tap(900,260);await tap(970,584);await tap(300,442);assert.deepEqual((await cityWork()).pairs,[0]);results.lookAgainOpensTheCards=true;
  assert.deepEqual(errors,[]);console.log(JSON.stringify(results));
 }finally{await fs.writeFile(`${out}/results.json`,JSON.stringify({results,errors},null,2));await browser.close();}

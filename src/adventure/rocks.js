@@ -1,4 +1,5 @@
 import {observationTour} from './observation-tour.js';
+import {missLock} from './miss-lock.js';
 import {ROCKS,FEATURES,hasRockEvidence} from '../learning-model.js';
 import {hasRockModel,openRock3D} from '../rock3d.js';
 
@@ -104,6 +105,8 @@ export function setup(scene,api){
    lens.add(scene.add.image(0,0,key).setOrigin(.2935,.3034).setDisplaySize(160,160));
   });
   let compare=false;
+  // A wrong feature card locks the cards until the lens looks at the rock again.
+  const lock=missLock(scene,api,{onChange:()=>paintClaims()});
   api.setToolHandler?.('camera',()=>{compare=!compare;detail.setTexture(compare?ROCKS[sample%2?0:1].asset:r.asset);focusGuide.setVisible(!compare);detailTitle.setText(compare?'다른 표본과 비교':'내가 살핀 부분');api.say(compare?'반대 특징의 표본을 같은 확대 크기로 꺼냈어. 카메라를 다시 누르면 내 돌로 돌아와.':'내 돌의 확대 관찰로 돌아왔어.');});
   const notes=api.text('',350,462,20,'#365548',420);
   const scanSites=[[248,220,0],[350,285,4],[450,330,5]];
@@ -113,6 +116,7 @@ export function setup(scene,api){
    const px=Math.max(230,Math.min(470,x)),py=Math.max(190,Math.min(360,y));lens.setPosition(px,py);focus={x:px,y:py};
    detail.setPosition(850-(px-350)*2.4,282-(py-275)*2.4);
    focusGuide.clear().lineStyle(2,0x9f834f,.68).lineBetween(px+48,py,666,282).fillStyle(0xfff3cd,.9).fillCircle(666,282,4);
+   if(collect)lock.look('lens');
    if(collect&&!compare&&!completed&&w.scanned.length<3){w.lens={...focus};const cell=Math.min(2,Math.floor((px-200)/101))+Math.min(1,Math.floor((py-130)/146))*3;if(!w.scanned.includes(cell)){w.scanned.push(cell);api.spark(px,py);api.save();}}
    scanMarkers.forEach((paint,i)=>paint(w.scanned.includes(scanSites[i][2])));
    paintClaims();
@@ -130,7 +134,7 @@ export function setup(scene,api){
   const claimPositions={dark:210,light:465,fine:730,coarse:1000};
   function paintClaims(){
    for(const [claim,card] of Object.entries(claimTokens))
-    card.setAlpha(w.proofs.includes(claim)?.42:w.scanned.length<3?.72:1);
+    card.setAlpha(w.proofs.includes(claim)?.42:w.scanned.length<3||lock.locked?.6:1);
   }
   for(const claim of Object.keys(FEATURES)){
    const token=api.card(FEATURES[claim],claimPositions[claim],570,240,70,20);
@@ -139,7 +143,8 @@ export function setup(scene,api){
     if(compare){api.say('카메라를 다시 눌러 지금 조사하는 돌로 돌아온 뒤 기록하자.');return false;}
     // A pressed card that is sent back counts toward the auto hint, as a dropped one does.
     if(w.scanned.length<3){api.say('돋보기를 다른 곳으로 움직여 세 곳을 먼저 살펴봐.');api.miss();return false;}
-    if(![r.color,r.grain].includes(claim)){api.say(['dark','light'].includes(claim)?'돌 전체가 밝은지 어두운지 다시 살펴봐.':'돋보기 안에서 알갱이가 하나하나 구별되는지 살펴봐.');api.miss();return false;}
+    if(lock.blocked())return false;
+    if(![r.color,r.grain].includes(claim)){api.say(['dark','light'].includes(claim)?'돌 전체가 밝은지 어두운지 다시 살펴봐.':'돋보기 안에서 알갱이가 하나하나 구별되는지 살펴봐.');api.miss();lock.miss('lens',{x:350,y:275,w:416,h:283},'돋보기를 움직여 돌을 한 번 다시 살펴봐.','돋보기로 다시 보기');return false;}
     if(w.proofs.includes(claim)){api.say('이미 기록했어. 다른 특징을 살펴봐.');return false;}
     w.proofs.push(claim);
     api.record({id:`rock-${sample}-${claim}`,kind:'rock',sample,claim,asset:r.asset,label:`${r.name} · ${FEATURES[claim]}`,point:{x:(focus.x-150)/400,y:(focus.y-141.5)/267},zoom:2.4,annotations:[],text:FEATURES[claim]});
@@ -188,6 +193,8 @@ export function setup(scene,api){
  function sortKnown(){
   w.sorted??=[];let finished=!!api.completed;
   const orders=['granite','basalt'],names={basalt:'현무암',granite:'화강암'},stones=[];
+  // A sample sent to the wrong order locks both until its own record is read again.
+  const lock=missLock(scene,api,{onChange:locked=>stones.forEach((stone,id)=>{if(!w.sorted.includes(id))stone.setAlpha(locked?.55:1);})});
   tray(TRAY.basalt,TRAY_Y,'현무암');tray(TRAY.granite,TRAY_Y,'화강암');
   const glow=scene.add.graphics().fillStyle(0xffd567,.12).fillEllipse(0,12,176,64).fillStyle(0xffefb4,.2).fillEllipse(0,12,126,40);
   const stars=[[0,-8,25],[-88,22,12],[82,-35,15]].map(([x,y,size],i)=>{
@@ -213,7 +220,8 @@ export function setup(scene,api){
    const r=ROCKS[id],type=current();
    if(!hasRockEvidence(d,id)){api.say('앞 활동에서 모은 색과 알갱이 기록을 먼저 확인해 줘.');return false;}
    if(!near(x,y,TRAY[type],TRAY_Y,235,176)){api.say('반짝이는 주문 상자까지 표본을 옮겨 줘.');return false;}
-   if(r.type!==type){api.say('주문과 표본의 색, 알갱이 기록을 다시 비교해 봐.');return false;}
+   if(lock.blocked())return false;
+   if(r.type!==type){api.say('주문과 표본의 색, 알갱이 기록을 다시 비교해 봐.');lock.miss('note'+id,{x:id?780:420,y:374,w:310,h:84,ty:430},'빛나는 관찰 기록을 한 번 눌러 다시 읽어 봐.','눌러서 다시 읽기');return false;}
    const stone=stones[id];
    d.rockNames[id]=r.type;d.rockProofs[id]=[r.color,r.grain];w.sorted.push(id);
    stone.disableInteractive();
@@ -224,7 +232,7 @@ export function setup(scene,api){
    const r=ROCKS[id],cx=id?780:420;
    api.panel(cx,280,330,430,0xfff7df,.9);api.text(r.name,cx,100,25);
    const stone=stones[id]=api.image(r.asset,cx,225,240,240);
-   api.text(hasRockEvidence(d,id)?FEATURES[r.color]+'\n'+FEATURES[r.grain]:'앞 활동에서 기록을 확인해 봐',cx,374,21,'#345546',290);
+   api.text(hasRockEvidence(d,id)?FEATURES[r.color]+'\n'+FEATURES[r.grain]:'앞 활동에서 기록을 확인해 봐',cx,374,21,'#345546',290).setInteractive({useHandCursor:true}).on('pointerup',()=>lock.look('note'+id));
    if(w.sorted.includes(id))stone.setPosition(TRAY[r.type],TRAY_Y-8).setDisplaySize(140,140);
    else api.drag(stone,{onDrop(_obj,x,y){return ship(id,x,y);}});
   });
@@ -237,12 +245,15 @@ export function setup(scene,api){
   const bins={basalt:{x:245,y:459},granite:{x:955,y:459}},names={basalt:'현무암',granite:'화강암'};
   const already=w.classified&&d.rockNames[r.id]===r.type&&hasRockEvidence(d,r.id);
   let finished=!!api.completed;
+  // A wrong box or a wrong reason locks until a picture is looked at again: the box's own sample, or the new rock.
+  const lock=missLock(scene,api,{onChange:locked=>specimen.setAlpha(locked&&!w.classified?.55:1)});
+  const kind=api.phase===1?'color':'grain',reasons=kind==='color'?['dark','light']:['fine','coarse'];
   api.task(r.name+'를 알맞은 표본함에 넣자','앞에서 기록한 색과 알갱이를 새 돌과 비교해 봐. 더 잘 맞는 표본함으로 끌어 줘.');
   for(const base of ROCKS.slice(0,2)){
    const {x,y}=bins[base.type];
    api.panel(x,320,288,448,0xfff7df,.94);
    api.text(names[base.type]+'의 관찰 기록',x,132,23);
-   api.image(base.asset,x,212,144,98);
+   api.image(base.asset,x,212,144,98).setInteractive({useHandCursor:true}).on('pointerup',()=>lock.look('ref-'+base.type));
    const note=hasRockEvidence(d,base.id)?FEATURES[base.color]+'\n'+FEATURES[base.grain]:'앞 활동에서 관찰 기록 확인';
    api.text(note,x,305,21,'#345546',262);
    tray(x,y,names[base.type],202);
@@ -259,12 +270,16 @@ export function setup(scene,api){
    api.counter(done?1:0,1,'새 표본 분류');
    if(done&&!finished){finished=true;api.finish('앞에서 기록한 두 특징을 비교해 '+r.name+'의 이름을 알아냈어.');}
   }
-  // The learner attaches the reason: which recorded feature they matched. Both features still go on record for the specimen.
+  // The learner attaches the reason (2026-12-26): C is asked about its colour, D about its grains, and one of the two
+  // cards is the opposite feature, so the reason has to be read off the rock. Both features still go on record.
   function askReason(type){
    specimen.setPosition(bins[type].x,bins[type].y-9).setDisplaySize(146,98).disableInteractive();
+   // Pressing the placed rock looks at it again (a zone, so the rock itself cannot be dragged out again).
+   scene.add.zone(bins[type].x,bins[type].y-9,146,98).setInteractive({useHandCursor:true}).on('pointerup',()=>lock.look('new'));
    api.say('무엇을 보고 이 표본함을 골랐어? 하나를 눌러 붙여 줘.');
-   api.actions([r.color,r.grain].map(claim=>({id:'rock-reason-'+(claim===r.color?'color':'grain'),label:FEATURES[claim],onClick(){
-    if(finished||hasRockEvidence(d,r.id))return;
+   api.actions(reasons.map(claim=>({id:'rock-reason-'+claim,label:FEATURES[claim],onClick(){
+    if(finished||hasRockEvidence(d,r.id)||lock.blocked())return;
+    if(claim!==r[kind]){api.say(kind==='color'?'새 돌 전체가 밝은지 어두운지 다시 살펴봐.':'새 돌의 알갱이가 하나하나 보이는지 다시 살펴봐.');lock.miss('new',{x:bins[type].x,y:bins[type].y-9,w:170,h:122,ty:bins[type].y+76},'빛나는 새 돌을 한 번 눌러 다시 봐.','눌러서 다시 보기');return;}
     const claims=[claim,claim===r.color?r.grain:r.color];
     d.rockProofs[r.id]=claims;
     for(const c of claims)api.record({id:'rock-'+r.id+'-'+c,kind:'rock',sample:r.id,claim:c,asset:r.asset,label:r.name+' · '+FEATURES[c],reference:ref.id,comparison:true,text:c===claim?'내가 이 특징을 보고 '+names[type]+' 표본함을 골랐어.':'기준 표본의 '+FEATURES[c]+' 기록과 새 표본을 비교했어.'});
@@ -277,7 +292,8 @@ export function setup(scene,api){
    const type=Object.keys(bins).find(key=>near(x,y,bins[key].x,bins[key].y,246,165));
    if(!type){api.say('새 돌을 양쪽 표본함 중 한 곳에 끌어 놓아 줘.');return false;}
    if(!ROCKS.slice(0,2).every(base=>hasRockEvidence(d,base.id))){api.say('앞 활동에서 기준 표본 두 개의 관찰 기록을 먼저 남겨 줘.');return false;}
-   if(type!==r.type){api.say('새 돌의 전체 색과 알갱이가 어느 기록과 더 가까운지 다시 비교해 봐.');return false;}
+   if(lock.blocked())return false;
+   if(type!==r.type){api.say('새 돌의 전체 색과 알갱이가 어느 기록과 더 가까운지 다시 비교해 봐.');lock.miss('ref-'+type,{x:bins[type].x,y:258,w:276,h:216,ty:82},'빛나는 기준 표본을 한 번 눌러 새 돌과 다시 비교해 봐.','눌러서 다시 비교');return false;}
    d.rockNames[r.id]=type;w.classified=true;api.save();askReason(type);return true;
   }});
   check();

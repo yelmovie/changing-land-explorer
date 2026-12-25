@@ -5,7 +5,11 @@ import {createPlayback} from './adventure/playback.js';
 import {BRIDGE_SITES,bridgeExperiment,bindBridgePlacement,bridgeCrossing,bindBridgeCrossing} from './bridge-experiment.js';
 import {SIGN_SITES,evacuationScene,bindSignPlacement} from './volcano-evacuation.js';
 import {SHAKE_SPOTS,RIVER_ART,shakeScene,bindLegHold} from './safety-shake.js';
+import {createChoiceLock} from './choice-lock.js';
 const NO_SIGN='길 위 동그라미에 표지판을 먼저 세워 줘.';
+// 2026-12-26 (예리 「86곳 막아 줘」): a wrong sign, spot, bridge, notice or safety follow-up locks the picks until the picture
+// is pressed once. Kept in memory only: nothing is saved or counted, and nothing opens with time.
+const LOOK={volcano:'빛나는 용암 자국을 눌러 무슨 일이 있었는지 다시 봐.',safety:'빛나는 곳을 눌러 떨어진 것을 다시 봐.',river:'빛나는 다리를 눌러 무슨 일이 있었는지 다시 봐.',city:'빛나는 그림을 눌러 화산재가 날리는 모습을 다시 봐.',after:'빛나는 그림을 눌러 다시 살펴봐.'};
 const RIVER_CLUES=[
  ['erosion','깎인 물가',16,34],
  ['transport','움직이는 흙',49,61],
@@ -15,7 +19,7 @@ export function mountOperation({id,data,save,shell,sound,isAutoplayEnabled,onCom
  const spec=OPERATIONS[id];let model=operationState(data.fieldOperation,id),message=id==='safety'&&model.step>0?SAFETY_DONE[model.step-1]:spec.goal,closed=false;
  let bridgePhase=null,bridgeTested=null,bridgeTimer=0,finishTimer=0,crossingCleanup=()=>{},crossTimer=0,clueTimer=0;
  // Place-then-run rounds: the volcano sign and the safety shake (step 0) share one flow and the lava* state.
- let lavaPhase=null,lavaTested=null,lavaTimer=0,holdCleanup=()=>{};
+ let lavaPhase=null,lavaTested=null,lavaTimer=0,holdCleanup=()=>{},lock=null,lockSaid='';
  const TRIAL={volcano:{sites:SIGN_SITES,action:'flow',place:'sign:',none:NO_SIGN,running:'용암이 흘러내려. 표지판 길이 어떻게 되는지 살펴봐.',sound:'observe',ms:1900},
   safety:{sites:SHAKE_SPOTS,action:'shake',place:'spot:',none:NO_SPOT,running:'모의 흔들림이야. 리버 주변을 잘 살펴봐.',sound:'alert',ms:1500}}[id];
  const inTrial=()=>id==='volcano'||id==='safety'&&model.step===0;
@@ -29,6 +33,19 @@ export function mountOperation({id,data,save,shell,sound,isAutoplayEnabled,onCom
   return `<div class="operation-choice">${pair.map(([key,label])=>button(key,label)).join('')}</div>`;
  };
  const sceneLabel=text=>`<h2 class="operation-task" tabindex="-1">${text}</h2>`;
+ // Where the look-again button sits on the 1000×562 picture: the lava splash, what fell, or the washed bridge.
+ function lookAt(){
+  if(id==='volcano'&&SIGN_SITES[lavaTested]){const [x,y]=SIGN_SITES[lavaTested].at;return [x,y-30];}
+  if(id==='safety'&&SHAKE_SPOTS[lavaTested]){const {at:[x,y],fall:{h,top}}=SHAKE_SPOTS[lavaTested];return [x,(top??y-h+10)+h/2];}
+  if(id==='river'&&BRIDGE_SITES[bridgeTested]){const [[x0,y0],[x1,y1]]=BRIDGE_SITES[bridgeTested].ends;return [(x0+x1)/2,(y0+y1)/2-40];}
+  return null;
+ }
+ const lookLine=()=>LOOK[id==='safety'&&model.step>=2?'after':id];
+ const lookButton=()=>{
+  if(!lock?.locked)return '';
+  const at=lookAt();
+  return `<button type="button" class="op-look${at?'':' is-picture'}" data-op-look${at?` style="left:${at[0]/10}%;top:${at[1]/5.62}%"`:''}><span>눌러서 다시 보기</span></button>`;
+ };
  function riverClues(){
   const markers=RIVER_CLUES.map(([key,label,x,y])=>`<button type="button" class="river-clue" data-operation="observe:${key}" aria-pressed="${model.observed.includes(key)}" style="--clue-x:${x}%;--clue-y:${y}%">${icon('lens')}${icon('check')}<span>${label}</span></button>`).join('');
   return `<div class="river-clue-map"><figure class="river-clue-photo"><img src="/assets/art/river-field-clues-v3.webp" alt="왼쪽은 깎인 흙 물가, 가운데는 흙을 옮기는 물, 오른쪽은 쌓인 모래">${markers}</figure></div>`;
@@ -41,6 +58,7 @@ export function mountOperation({id,data,save,shell,sound,isAutoplayEnabled,onCom
   $('#operation-message').innerHTML=scienceText(model.done?'작전 성공!':message,id);$('#operation-finish').hidden=!model.done;
   $('.operation-scene').dataset.operation=id;
   $('.operation-scene').dataset.step=model.step;
+  $('.operation-scene').toggleAttribute('data-locked',!!lock?.locked);
   syncPlayback();
   hero.hidden=!model.done;
   hero.style.left=(model.done?82:8+model.step*18)+'%';hero.src=model.done?'/assets/hero-cheer.webp':'/assets/river-hero.webp';
@@ -59,6 +77,15 @@ export function mountOperation({id,data,save,shell,sound,isAutoplayEnabled,onCom
   }else{
    const options=[['stopped','선생님 따라 계단으로','lift','엘리베이터 타기'],['assembly','건물·담장에서 떨어진 넓은 곳','wall','담장 옆에 모이기']][model.step-2];
    board.innerHTML=sceneLabel(model.step===2?'모의 흔들림이 멈췄어':'밖에서는 어디에 모일까?')+illustration('art/safety-evacuation-garden-v2','건물과 담장에서 떨어진 넓은 집합 장소')+choices(options);
+  }
+  if(lock?.locked){
+   (board.querySelector('.bridge-photo')||board.querySelector('.operation-illustration'))?.insertAdjacentHTML('beforeend',lookButton());
+   const look=board.querySelector('[data-op-look]');
+   if(look)look.onclick=()=>{
+    if(lock?.press('look')!=='open')return;
+    lock=null;message=lockSaid||'다시 봤어. 이제 다시 골라 봐.';lockSaid='';sound('good',{force:true});render();
+    (board.querySelector('.bridge-grip,.operation-choice button')||board.querySelector('.operation-task'))?.focus({preventScroll:true});
+   };
   }
   for(const b of board.querySelectorAll('[data-operation]'))b.onclick=()=>act(b.dataset.operation,true);
   if(id==='river'&&model.step===2)crossingCleanup=bindBridgeCrossing(board,{
@@ -129,6 +156,10 @@ export function mountOperation({id,data,save,shell,sound,isAutoplayEnabled,onCom
  function act(action,manual){
   if(closed||clueTimer)return;
   if(manual)playback.stop();
+  if(lock?.locked){
+   message=lookLine();sound('retry',{force:true});render();
+   board.querySelector('[data-op-look]')?.focus({preventScroll:true});return;
+  }
   if(inTrial()){
    if(lavaPhase==='running'||lavaPhase==='held')return;
    if(action===TRIAL.action){runLava();return;}
@@ -144,7 +175,11 @@ export function mountOperation({id,data,save,shell,sound,isAutoplayEnabled,onCom
  function applyResult(action,result,manual){
   const focusedAuto=document.activeElement===$('#operation-auto'),wasDone=model.done;
   const marker=id==='river'&&model.step===0?board.querySelector(`[data-operation="${action}"]`):null;
+  // A wrong pick (not a missing one) locks until the result picture is looked at again.
+  if(result.ok===false&&(action===TRIAL?.action&&Object.hasOwn(TRIAL.sites,lavaTested)||action==='test'&&Object.hasOwn(BRIDGE_SITES,bridgeTested)||id==='city'||id==='safety'&&model.step>=2)){lock=createChoiceLock({pick:['pick'],look:['look']});lock.press('pick',{missed:true});}
   model=result.state;message=result.message;
+  // While shut the line points at the glow; what happened (and its recorded 「try another」) is said once it is looked at.
+  if(lock?.locked&&result.ok===false){lockSaid=message;message=lookLine();}
   // The win screen shows briefly, then the reward opens by itself; the finish button skips the wait.
   if(model.done&&!wasDone){clearTimeout(finishTimer);finishTimer=setTimeout(finish,2400);}
   if(result.changed){data.fieldOperation=model;save();}
@@ -195,7 +230,7 @@ export function mountOperation({id,data,save,shell,sound,isAutoplayEnabled,onCom
  const back=$('#operation-back'),retry=$('#operation-retry');
  if(back)back.onclick=onBack;else if(id==='river')$('#back').onclick=onBack;
  if(retry)retry.onclick=()=>{
-  clearTimeout(finishTimer);clearTimeout(lavaTimer);lavaPhase=null;lavaTested=null;playback.stop();model=freshOperation();message=spec.goal;data.fieldOperation=model;save();render();
+  clearTimeout(finishTimer);clearTimeout(lavaTimer);lavaPhase=null;lavaTested=null;lock=null;lockSaid='';playback.stop();model=freshOperation();message=spec.goal;data.fieldOperation=model;save();render();
   board.querySelector('.operation-task')?.focus({preventScroll:true});
  };
  function finish(){clearTimeout(finishTimer);if(model.done&&!closed&&!document.querySelector('dialog[open]')){closed=true;onComplete();}}

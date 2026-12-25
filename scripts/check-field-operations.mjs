@@ -53,6 +53,17 @@ async function inspect(page,label){
  results.push({label,issues});
  if(issues.length||/-(start|done)$/.test(label))await page.screenshot({path:`${out}/${label}.png`,animations:'disabled'});
 }
+// 2026-12-26: a wrong pick locks the picks until the picture of what happened is pressed once (touch, keyboard or mouse).
+async function lookAgain(page,label,width,height,touch){
+ const look=page.locator('[data-op-look]');
+ await look.waitFor();await inspect(page,label+'-locked');
+ // While shut the line points at the glow; what happened is said once it is looked at.
+ assert.match(await page.locator('#operation-message').textContent(),/^빛나는/);
+ if(width>=1024&&height>=768)await page.screenshot({path:`${out}/${label}-locked.png`,animations:'disabled'});
+ if(width===1024&&height===768){await look.focus();await look.press('Enter');}else if(touch)await look.tap();else await look.click();
+ await look.waitFor({state:'detached'});
+ assert.match(await page.locator('#operation-message').textContent(),/^(?!빛나는)\S/);
+}
 try{
  for(const [width,height]of sizes){
   const context=await browser.newContext({viewport:{width,height},hasTouch:true,reducedMotion:'reduce',serviceWorkers:'block'});
@@ -99,8 +110,10 @@ try{
       const flow=page.locator('[data-operation="flow"]');
       assert.equal(await flow.getAttribute('aria-disabled'),'true');
       // aria-disabled keeps it pressable for people; Playwright needs force to press it.
-      await flow.click({force:true});assert.equal(await page.locator('#operation-message').textContent(),'길 위 동그라미에 표지판을 먼저 세워 줘.');
+      await flow.click({force:true});assert.equal(await page.locator('#operation-message').textContent(),'빛나는 용암 자국을 눌러 무슨 일이 있었는지 다시 봐.');
       assert.equal(await page.locator('.evac-map').getAttribute('data-evac-phase'),'blocked');
+      await lookAgain(page,`${width}x${height}-${id}-${n}`,width,height,touch);
+      await flow.click({force:true});assert.equal(await page.locator('#operation-message').textContent(),'길 위 동그라미에 표지판을 먼저 세워 줘.');
      }
      await inspect(page,`${width}x${height}-${id}-${n}`);
      if(success)await page.locator('.operation-win').waitFor();
@@ -129,6 +142,8 @@ try{
       assert.equal(await page.locator('.shake-river[data-shake-river="back"]').count(),1);
       assert.equal(await page.locator('.shake-map .evac-on-map').count(),1);
       assert.equal(await shake.getAttribute('aria-disabled'),'true');
+      await shake.click({force:true});assert.equal(await page.locator('#operation-message').textContent(),'빛나는 곳을 눌러 떨어진 것을 다시 봐.');
+      await lookAgain(page,`${width}x${height}-${id}-${n}`,width,height,touch);
       await shake.click({force:true});assert.equal(await page.locator('#operation-message').textContent(),'리버를 동그라미 자리에 먼저 놓아 줘.');
      }
      await inspect(page,`${width}x${height}-${id}-${n}`);
@@ -160,7 +175,8 @@ try{
       assert.equal(await page.locator('[data-operation="test"]').isDisabled(),true);
      }
      if(width===1024&&site==='checked'){
-      const grip=page.locator('.bridge-grip');await grip.press('ArrowDown');await grip.press('Enter');
+      // The checked pair is the third place (2026-12-26), so the keyboard steps past the other two.
+      const grip=page.locator('.bridge-grip');for(const key of ['ArrowDown','ArrowDown','ArrowDown','Enter'])await grip.press(key);
      }else if(site==='sand'){
       await page.locator('.bridge-grip').tap();
       const target=page.locator('[data-bridge-place="sand"]');
@@ -202,6 +218,7 @@ try{
      }
     }
     await inspect(page,`${width}x${height}-${id}-${n}`);
+    if(id==='city'&&action==='open'||id==='safety'&&['lift','wall'].includes(action)||id==='river'&&action==='test'&&actions[n-1]!=='bridge:checked')await lookAgain(page,`${width}x${height}-${id}-${n}`,width,height,touch);
    }
    assert.equal(await page.locator('#operation-finish').isVisible(),true);
    await inspect(page,`${width}x${height}-${id}-done`);

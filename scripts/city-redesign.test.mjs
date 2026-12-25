@@ -9,14 +9,16 @@ function harness(phase,work={},step=0){
  const add=new Proxy({container:object},{get:(t,k)=>t[k]||object}),data=step===1?{evidence:{['city-'+CITY_SITES[phase].id]:{pair:true}}}:{};
  const api={step,phase,data,work,completed:false,task(){},hints(){},miss(){},say(){},save(){},spark(){},counter(){},autoplay(){},listenCleanup(){},image:(key,x,y)=>object(x,y),hero:(x,y,size,asset)=>{const o=object(x,y);o.asset=asset;return o;},paper:object,panel:object,text:(text,x,y)=>{const o=object(x,y);o.text=text;return o;},card:(label,x,y)=>object(x,y,[object()]),target:object,drag:(o,h)=>drags.push({o,h}),range:(label,value,min,max,fn)=>{change=fn;return {value};},record(item){data.evidence[item.id]=item;records++;},finish(){finished++;},actions(list){for(const a of list)actions[a.id]=a;}};
  setup({add,make:add,children:{list:objects},tweens:{add(){}},textures:{exists:()=>true}},api);
- return {data,work,objects,drags,counts:()=>({records,finished}),observe:()=>{change(3);change(97)},drop:(card,slot)=>{const at=citySlots(phase);return drags[card].h.onDrop(drags[card].o,at.list[slot].x,at.y);}};
+ return {data,work,objects,drags,counts:()=>({records,finished}),observe:()=>{change(3);change(97)},look:slot=>change(slot?97:3),drop:(card,slot)=>{const at=citySlots(phase);return drags[card].h.onDrop(drags[card].o,at.list[slot].x,at.y);}};
 }
 for(let phase=0;phase<3;phase++){
  test('city '+phase+' requires both views and correct learner records exactly once',()=>{
   const h=harness(phase);h.drop(0,0);assert.deepEqual(h.work.pairs,[]);
   h.observe();assert.deepEqual(h.work.seen,{before:true,after:true});assert.deepEqual(h.work.pairs,[]);
-  h.drop(2,1);h.drop(0,1);assert.deepEqual(h.work.pairs,[]);
-  h.drop(0,0);h.drop(0,0);assert.deepEqual(h.work.pairs,[0]);assert.equal(h.counts().records,0);
+  // A wrong card locks the cards until the photo above that slot is seen again (2026-12-26).
+  h.drop(2,1);h.drop(0,0);assert.deepEqual(h.work.pairs,[]);
+  h.look(1);h.drop(0,1);assert.deepEqual(h.work.pairs,[]);h.look(0);h.drop(0,0);assert.deepEqual(h.work.pairs,[]);
+  h.look(1);h.drop(0,0);h.drop(0,0);assert.deepEqual(h.work.pairs,[0]);assert.equal(h.counts().records,0);
   h.drop(1,1);assert.deepEqual(h.counts(),{records:1,finished:1});
   const s=CITY_SITES[phase],record=h.data.evidence['city-'+s.id];assert.equal(record.claim,s.claim);assert.equal(record.pair,true);assert.equal(record.site,s.id);
   h.drop(1,1);h.observe();assert.deepEqual(h.counts(),{records:1,finished:1});

@@ -127,6 +127,9 @@ test('rock orders reuse prior evidence without attaching the same feature cards 
  const evidence=Object.fromEntries(ROCKS.slice(0,2).flatMap(r=>[r.color,r.grain].map(claim=>[`rock-${r.id}-${claim}`,{claim}])));
  const h=harness(rocks,1,0,{data:{evidence}});assert.deepEqual(Object.keys(h.actions),[]);
  h.drags[0].h.onDrop(null,1060,275);assert.deepEqual(h.work.sorted,[],'the first order is granite');
+ // The wrong sample locks both until its own record is read again (2026-12-26).
+ h.drags[1].h.onDrop(null,1060,275);assert.deepEqual(h.work.sorted,[]);
+ h.objects.find(o=>o.text==='전체가 어두운 색\n알갱이가 잘 안 보임').handlers.pointerup();
  h.drags[1].h.onDrop(null,1060,275);assert.deepEqual(h.work.sorted,[1]);
  h.drags[0].h.onDrop(null,140,275);assert.deepEqual(h.work.sorted,[1,0]);assert.equal(h.counts().finishes,1);
  assert.deepEqual(h.data.rockProofs[0],['dark','fine']);assert.deepEqual(h.data.rockProofs[1],['light','coarse']);
@@ -135,12 +138,18 @@ test('new rock classification compares the existing reference records without an
  const evidence=Object.fromEntries(ROCKS.slice(0,2).flatMap(r=>[r.color,r.grain].map(claim=>[`rock-${r.id}-${claim}`,{claim}])));
  const h=harness(rocks,1,1,{data:{evidence}}),drop=h.drags[0].h.onDrop;
  assert.equal(h.auto,undefined);assert.equal(drop(null,955,459),false);assert.equal(h.counts().records,0);
+ // A wrong box locks the sample until that box's own reference picture is looked at again (2026-12-26).
+ h.objects.find(o=>o.asset==='rock-1'&&o.handlers?.pointerup).handlers.pointerup();
  assert.equal(drop(null,245,459),true);assert.equal(h.counts().finishes,0);
- // The learner attaches the feature they matched; both features stay on record and the chosen one carries their reason.
- assert.deepEqual(Object.keys(h.actions),['rock-reason-color','rock-reason-grain']);h.actions['rock-reason-grain']();
- assert.equal(h.counts().finishes,1);assert.deepEqual(h.data.rockProofs[2],['fine','dark']);
+ // C is asked about its colour: one card is the opposite colour. Both features stay on record; the chosen one carries the reason.
+ assert.deepEqual(Object.keys(h.actions),['rock-reason-dark','rock-reason-light']);
+ h.actions['rock-reason-light']();assert.equal(h.counts().finishes,0);
+ h.actions['rock-reason-dark']();assert.equal(h.counts().finishes,0,'locked until the new rock is looked at again');
+ h.objects.find(o=>o.x===245&&o.y===450&&o.handlers?.pointerup).handlers.pointerup();
+ h.actions['rock-reason-dark']();
+ assert.equal(h.counts().finishes,1);assert.deepEqual(h.data.rockProofs[2],['dark','fine']);
  assert.equal(h.data.evidence['rock-2-dark'].reference,0);assert.equal(h.data.evidence['rock-2-fine'].comparison,true);
- assert.match(h.data.evidence['rock-2-fine'].text,/내가 이 특징을 보고/);assert.doesNotMatch(h.data.evidence['rock-2-dark'].text,/내가/);
+ assert.match(h.data.evidence['rock-2-dark'].text,/내가 이 특징을 보고/);assert.doesNotMatch(h.data.evidence['rock-2-fine'].text,/내가/);
 });
 for(const phase of [0,1,2])test('safety '+phase+' requires direct movement instead of autoplay',()=>{
  const h=harness(safety,1,phase);assert.equal(h.auto,undefined);h.press();h.tick(3000);assert.equal(h.counts().finishes,0);h.destroy();

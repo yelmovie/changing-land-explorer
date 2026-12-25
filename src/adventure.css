@@ -49,3 +49,7 @@ body{overflow:auto;word-break:keep-all}button{transition:background-color .16s,t
 [data-map-pad][data-map-held] { filter:brightness(1.15); outline:3px solid #f4bc45; outline-offset:1px; box-shadow:inset 0 0 0 2px #fff8da; }
 [data-map-pad]:focus-visible { outline:3px solid #165fba; outline-offset:3px; }
 [data-map-pad]:disabled { opacity:.5; }
+/* 2026-12-26: a wrong trace lights the time bar until it is moved back to the start (river.js, miss-lock.js). */
+.adventure-range.miss-look{border-radius:14px;box-shadow:0 0 0 4px #ffc23d,0 0 0 7px #5a3a10,0 0 18px 6px #ffd66b;animation:miss-look 1.1s ease-in-out infinite}
+@keyframes miss-look{50%{box-shadow:0 0 0 4px #ffc23d,0 0 0 7px #5a3a10,0 0 4px 1px #ffd66b}}
+@media(prefers-reduced-motion:reduce){.adventure-range.miss-look{animation:none}}

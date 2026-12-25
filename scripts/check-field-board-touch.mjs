@@ -19,7 +19,9 @@ try{for(const [width,height]of [[1024,768],[915,412],[667,375]]){
  await p.locator('#river-field-connect').tap();assert.equal(await p.locator('[data-field-card="deposit"]').isDisabled(),true);await p.locator('.dialog-close').tap();
  await drag([1072,494],[1040,456],[978,278]);assert.equal((await field()).deposition,false,'flag stays locked until all cards are placed');
  for(const [id,side]of [['upper-rock','upper'],['upper-slope','upper'],['lower-channel','lower'],['lower-sand','lower']]){
-  await p.locator('#river-field-connect').tap();await sizes('[data-field-card]');await p.locator(`[data-field-card="${id}"]`).tap();await p.locator(`[data-field-side="${side==='upper'?'lower':'upper'}"]`).tap();assert.match(await p.locator('#field-choice-status').textContent(),/다시 비교/);await p.locator(`[data-field-side="${side}"]`).tap();
+  await p.locator('#river-field-connect').tap();await sizes('[data-field-card]');await p.locator(`[data-field-card="${id}"]`).tap();await p.locator(`[data-field-side="${side==='upper'?'lower':'upper'}"]`).tap();// 2026-12-26: a wrong side closes the choice and locks the cards until the map is pressed again.
+  await p.waitForFunction(()=>!document.querySelector('dialog[open]'));await p.locator('#river-field-connect').tap();assert.equal(await p.locator('dialog[open]').count(),0);
+  await tap(600,188);await p.locator('#river-field-connect').tap();await p.locator(`[data-field-card="${id}"]`).tap();await p.locator(`[data-field-side="${side}"]`).tap();
  }
  assert.match(await p.locator('#quest-meter').textContent(),/4 \/ 5/);
  assert.equal(await p.locator('.adventure-heading').textContent(),'네가 모은 단서로 강 지도를 완성해 봐');

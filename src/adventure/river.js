@@ -1,6 +1,7 @@
 import {prediction} from './prediction.js';
 import {STEP_HINTS} from './hints.js';
 import {observationTour} from './observation-tour.js';
+import {missLock} from './miss-lock.js';
 import {FIELD_POINTS, RIVER_MARKS} from '../learning-model.js';
 import {riverScene,drawShapes,drawCanvasShapes} from '../observation-scenes.js';
 import {wetSoilAlpha,drawRiverSpray} from '../river-water.js';
@@ -229,6 +230,9 @@ function markResults(scene,api) {
   const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   const land=terrain(scene,api),caption=api.text('물이 흐른 뒤',600,62,28).setBackgroundColor('#fff8e8').setPadding(16,7);
   let time=clamp(w.scrub??1),timeline,hover=null;
+  // A wrong place locks the taps until the hill is seen again before the water ran (the time bar at its start).
+  // The time bar itself glows (a DOM control under the scene), so River's line and the glow name the same thing.
+  const lock=missLock(scene,api,{onChange:locked=>timeline?.parentElement?.classList.toggle('miss-look',locked)});
   const asked=()=>ASKED.find(id=>!w.marks.includes(id));
   // The first line a scene speaks is its fixed opening cue; a different first hint is said right after it.
   function guide(title,hint){api.task(title,hint);if(!opened&&hint!==ASK.erosion[1])api.say(hint);opened=true;}
@@ -279,7 +283,7 @@ function markResults(scene,api) {
     if(time<.95)guide(ASK[want][0],'시간 막대를 오른쪽 끝으로 옮긴 뒤, 달라진 곳을 살펴봐.');
     else guide(...ASK[want]);
   }
-  function setTime(value){time=Number(value)/100;if(timeline)timeline.value=String(value);if(!api.completed&&!finished){w.scrub=time;d.scrub=time;api.save();}render();timeGuide();}
+  function setTime(value){time=Number(value)/100;if(time<.05)lock.look('before');if(timeline)timeline.value=String(value);if(!api.completed&&!finished){w.scrub=time;d.scrub=time;api.save();}render();timeGuide();}
   timeGuide();
   timeline=api.range('실험 시간',Math.round(time*100),0,100,setTime);
   api.autoplay(observationTour(api,{label:'처음과 마지막 언덕 관찰',items:[0,100],interval:2800,visit:setTime}));
@@ -328,7 +332,8 @@ function markResults(scene,api) {
   function tap(id){
     const want=asked();
     if(finished||!want||time<.95||w.marks.includes(id)||(typeof document!=='undefined'&&document.querySelector('dialog[open]')))return;
-    if(id!==want){api.sound?.('retry');api.say('그곳에서 어떤 변화가 일어났는지 다시 살펴봐.');return;}
+    if(lock.blocked())return;
+    if(id!==want){const line='시간 막대를 처음으로 옮겨 물이 흐르기 전 모습을 다시 봐.';api.sound?.('retry');api.say(line);lock.miss('before',null,line,undefined,'시간 막대를 오른쪽 끝으로 옮긴 뒤, 달라진 곳을 살펴봐.');return;}
     hover=null;leave(id,'물이 흐르기 전과 뒤를 비교하며 직접 눌러 찾은 '+RIVER_MARKS[id].label+' 흔적이야.');
     api.sound?.('place');api.counter(found(),2,'변화 기록');
     if(asked()){paintTargets();api.save();guide(...ASK[asked()]);}
@@ -439,8 +444,10 @@ function field(scene,api) {
   return {destroy(){mask.destroy();api.save();}};
 }
 
+// Card places, left to right (2026-12-26): mixed so the upper cards are not under the upper slots.
+export const MAP_ORDER=['lower-channel','upper-rock','lower-sand','upper-slope'];
 function connectField(scene,api){
-  const d=api.data,w=api.work,connected=new Map(),cards=new Map();
+  const d=api.data,w=api.work,connected=new Map(),cards=new Map(),lock=missLock(scene,api,{onChange:locked=>{for(const [id,card]of cards)if(!connected.has(id))card.setAlpha(locked?.55:d.evidence[id]?1:.65);}});
   const slots=[
     {side:'upper',x:205,y:410},{side:'upper',x:405,y:410},
     {side:'lower',x:795,y:410},{side:'lower',x:995,y:410}
@@ -467,7 +474,9 @@ function connectField(scene,api){
   api.panel(600,320,1110,589,0xfff8e8,1);
   // A pinned parchment map board covers the plain reading panel once loaded.
   paintedArt(scene,'map-board',600,320,1110,589).setName('river-map-board');
-  api.image('art/river-connection-map-v1',600,188,990,320).setName('river-connection-map');
+  // Looking at the map again opens the cards after a card went to the wrong side.
+  api.image('art/river-connection-map-v1',600,188,990,320).setName('river-connection-map').setInteractive().on('pointerup',()=>lock.look('map'));
+  const missSide=()=>{const line='빛나는 강 지도를 한 번 눌러 상류와 하류를 다시 봐.';api.say(line);lock.miss('map',{x:600,y:188,w:1004,h:334},line,undefined,'카드에 적힌 강의 특징을 다시 보고 상류와 하류 중 맞는 곳을 찾아 줘.');};
   // Wooden card holders sit under the slot outlines; a card placed in a slot rests inside the frame.
   let holders=false,built=false;
   for(const {x,y}of slots)paintedArt(scene,'card-slot',x,y,slotWidth+14,slotHeight+16,()=>{holders=true;if(built)paint();});
@@ -511,7 +520,8 @@ function connectField(scene,api){
     if(!d.evidence[point.id]){api.say('앞에서 이 단서를 먼저 관찰해 줘.');return false;}
     const slot=slots[index];
     if(!slot){api.say('상류와 하류의 점선 칸 중 한 곳에 놓아 줘.');return false;}
-    if(slot.side!==point.side){api.say('카드에 적힌 강의 특징을 다시 보고 상류와 하류 중 맞는 곳을 찾아 줘.');return false;}
+    if(lock.blocked())return false;
+    if(slot.side!==point.side){missSide();return false;}
     if([...connected.values()].includes(index)){api.say('카드가 놓인 칸이야. 같은 쪽의 다른 빈칸을 골라 줘.');return false;}
     connected.set(point.id,index);
     cards.get(point.id).setPosition(slot.x,slot.y).setScale(.92).disableInteractive();
@@ -520,7 +530,7 @@ function connectField(scene,api){
     return true;
   }
   for(const [i,point] of FIELD_POINTS.entries()){
-    const card=api.card(d.evidence[point.id]?.text||point.text,168+i*198,531,187,100,21);
+    const card=api.card(d.evidence[point.id]?.text||point.text,168+MAP_ORDER.indexOf(point.id)*198,531,187,100,21);
     card.setName('river-connection-card-'+point.id);
     if(!d.evidence[point.id])card.setAlpha(.65);
     cards.set(point.id,card);
@@ -566,8 +576,10 @@ function connectField(scene,api){
   }
   built=true;guide();paint();check();
   api.actions([{id:'river-field-connect',label:'관찰 카드 연결',onClick:()=>{
+    if(lock.blocked())return;
     let selected=null;
-    const labels=FIELD_POINTS.map(p=>'<button class="secondary" data-field-card="'+p.id+'" '+(connected.has(p.id)?'disabled':'')+'>'+p.text+'</button>').join('');
+    // Same mixed order as the cards on the map (MAP_ORDER).
+    const labels=MAP_ORDER.map(id=>FIELD_POINTS.find(p=>p.id===id)).map(p=>'<button class="secondary" data-field-card="'+p.id+'" '+(connected.has(p.id)?'disabled':'')+'>'+p.text+'</button>').join('');
     api.modal('관찰로 강 지도 연결하기','<p>카드나 깃발을 고르고, 지도에서 놓을 곳을 골라 줘.</p><div class="accessible-choices">'+labels+'<button class="secondary" data-field-card="deposit" '+(!allCards()||w.deposition?'disabled':'')+'>모래톱 깃발</button></div><p id="field-choice-status" role="status">놓을 물건을 먼저 골라 줘.</p><div class="accessible-choices"><button class="secondary" data-field-side="upper" disabled>상류 칸</button><button class="secondary" data-field-side="lower" disabled>하류 칸</button><button class="secondary" data-field-side="sandbar" disabled>모래톱 점선</button></div>',(dialog,close)=>{
       const status=()=>dialog.querySelector('#field-choice-status');
       dialog.querySelectorAll('[data-field-card]').forEach(button=>button.onclick=()=>{
@@ -579,7 +591,7 @@ function connectField(scene,api){
       dialog.querySelectorAll('[data-field-side]').forEach(button=>button.onclick=()=>{
         const point=FIELD_POINTS.find(p=>p.id===selected),side=button.dataset.fieldSide;
         const correct=selected==='deposit'?'sandbar':point?.side;
-        if(side!==correct){status().textContent='놓을 곳의 물길과 흙을 다시 비교해 봐.';return;}
+        if(side!==correct){if(point){close();missSide();}else status().textContent='놓을 곳의 물길과 흙을 다시 비교해 봐.';return;}
         const index=slots.findIndex((slot,i)=>slot.side===side&&![...connected.values()].includes(i));
         if(selected==='deposit'?deposit():place(point,index))close();
         else status().textContent='앞 활동에서 남긴 관찰 기록을 먼저 확인해 줘.';
