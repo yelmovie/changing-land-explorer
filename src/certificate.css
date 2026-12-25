@@ -7,6 +7,13 @@
  max-width:none;aspect-ratio:297/210;padding:0;margin:0;border:0;background:none;
  animation:geovalley-certificate-arrive .7s cubic-bezier(.16,1,.3,1) both;
 }
+/* 2026-12-26: on screens up to ~14:9 (1024×768) the sheet is wide enough to reach the top-left buttons, so it starts under them
+   (the width above already leaves --hud-top for that); with the teacher demo band its 52px comes out of the sheet.
+   shortcut: aspect-ratio stands in for "sheet's left edge < map button's right edge"; measure again if the HUD or the width formula changes. */
+@media (max-aspect-ratio:14/9) {
+ #app.final .certificate-page {padding-top:var(--hud-top,80px);}
+ #app.final:has(.preview-banner) .certificate {width:min(calc(100vw - 40px),calc((var(--app-height,100dvh) - var(--hud-top,80px) - 52px - 116px)*297/210));}
+}
 #app.final .certificate .cert-frame {position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;}
 #app.final .certificate .cert-content {position:absolute;inset:0;padding:7.5% 13% 10.5%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.55cqw;text-align:center;}
 #app.final .certificate .certificate-overline {font-size:1.75cqw;line-height:1.3;margin:0;letter-spacing:.1em;}

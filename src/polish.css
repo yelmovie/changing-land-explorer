@@ -27,7 +27,7 @@ p,button,h1,h2,h3{word-break:keep-all;overflow-wrap:break-word}
 .welcome .topbar{position:absolute;inset:0 0 auto;z-index:10;background:transparent;border:0;box-shadow:none;height:76px;min-height:76px;padding:12px 20px;pointer-events:none}
 .welcome .topbar .nav-group{pointer-events:auto}
 .welcome .brand{display:none}
-.welcome .preview-banner{position:absolute;top:76px;left:0;right:0;z-index:11}
+.welcome .preview-banner{position:absolute;top:0;left:0;right:0;z-index:11} /* the top bar moves down under it (art.css :has(.preview-banner)) */
 .expedition-welcome{position:relative;width:100%;height:100%;min-height:0;overflow:hidden;background:#537c58 url('/assets/art/expedition-base.webp') center/cover no-repeat;isolation:isolate}
 .expedition-welcome::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#243a3020 0%,transparent 50%,#163e3566 100%)}
 .expedition-title{position:absolute;left:50%;top:14%;transform:translateX(-50%);width:min(61vw,840px);text-align:center}
