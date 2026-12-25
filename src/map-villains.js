@@ -7,7 +7,8 @@ import {playSound,playCue,playVoice,stopVoice,voiceBusy,voiceWaiting,reactionBus
 // A hit replaces stale approach/hit narration; the newest action is heard while it is visible.
 // Approach chatter may wait briefly for a guide line, but never returns several seconds after the encounter.
 let villainVoiceTimer=0;
-// The bubble of the line being spoken: while its voice plays the bubble is up (again), until the voice ends (+0.2 s), 6 s at most.
+// The bubble of the line being spoken: while its voice plays the bubble is up (again), until the voice ends (+0.2 s), 8 s at most
+// (the longest exit line is 5.6 s and may start late on slow school Wi-Fi, 2026-12-25).
 // Approach lines may start after a guide line. Hit lines replace that guide and stay with the visible action.
 // settled: the line has started, or it never will (voice off, dialog open, waited too long).
 let spoken={el:null,kind:'',at:0,until:0,settled:true};
@@ -28,7 +29,7 @@ const lineOver=line=>(line!==spoken||line.settled)&&!reactionBusy();
 // A line still waiting for its turn when its card opens is dropped, so it never starts over the card.
 function dropLine(line){if(line===spoken&&!line.settled){clearTimeout(villainVoiceTimer);villainVoiceTimer=0;line.settled=true;}}
 function lineSpoken(el,kind,now){
- if(spoken.el!==el||spoken.kind!==kind||!spoken.at||now-spoken.at>=6000)return false;
+ if(spoken.el!==el||spoken.kind!==kind||!spoken.at||now-spoken.at>=8000)return false;
  if(reactionBusy())spoken.until=now+200;
  return now<spoken.until;
 }
@@ -184,7 +185,8 @@ export function mountMapVillains({world,page,hand,state,save,reveal,go,getHero,h
     const all=defeatedVillains(game.progress)===MAP_VILLAINS.length,summary=all?'5마리 모두 퇴치! 리버가 지오밸리의 길을 지켰어. 탐구 활동은 계속할 수 있어.':'돌먼지 대장 퇴치! '+defeatedVillains(game.progress)+' / 5마리. 지도를 둘러보며 남은 악당을 찾아봐.';
     if(document.activeElement===el)attack.focus({preventScroll:true});
     cue('hit-heavy');
-    cardsDue.push({id:event.id,at:now+400,cap:now+6000,line:exitLine,summary});holdRewardCard(event.id);
+    // The card waits for the exit line to end; 8 s is only a safety cap for a line that never ends.
+    cardsDue.push({id:event.id,at:now+400,cap:now+8000,line:exitLine,summary});holdRewardCard(event.id);
    }
    else cue(event.remaining===2?'hit-light':'hit-light-2');
   }
