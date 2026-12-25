@@ -52,7 +52,7 @@ export function mount(ctx) {
   let restarting=false,focusInstruction=false,autoplayNext=false;
   let sceneCleanups=[];
   let hintIndex=0,initialHint='';
-  let misses=0,quietTimer=0,autoShown=0,autoCue='',said=0;
+  let misses=0,quietTimer=0,autoShown=0,autoCue='',said=0,missSaid=-1,hintOverride=null;
   ctx.root.innerHTML='<div class="phaser-stage" id="phaser-stage"></div><div class="stage-loader" role="status">리버가 탐험 도구를 꺼내고 있어요…</div><div id="quest-meter" role="status"></div>';
   const next=$('#next');
   const narration=$('.river-narrator>div',page);
@@ -139,7 +139,9 @@ export function mount(ctx) {
   function scheduleAdvance(phase,summary){
     cancelAdvance();
     const scene=activeScene,started=performance.now();
-    const wait=Math.min(4200,Math.max(2200,1600+String(summary||'').length*45));
+    // The conclusion line shown once the phase is done is not voiced, so its length is given reading time too.
+    const read=String(summary||'').length*45+($('#river-status').hidden?0:$('#river-status').textContent.length*110);
+    const wait=Math.min(6500,Math.max(2200,1600+read));
     next.style.setProperty('--advance-ms',wait+'ms');next.classList.add('auto-advance');
     ctx.root.insertAdjacentHTML('beforeend','<div class="phase-stamp" aria-hidden="true"><span>발견!</span></div>');
     const tick=()=>{
@@ -148,7 +150,8 @@ export function mount(ctx) {
       if(document.hidden||document.querySelector('dialog[open]')||(voiceBusy()&&performance.now()-started<15000)){advanceTimer=setTimeout(tick,300);return;}
       const keyboard=document.activeElement===next;
       cancelAdvance();
-      if(phase<2){chapter.phase++;ctx.save();restart(keyboard);}
+      // River's first run hands straight on to the second, so its instruction takes focus as before.
+      if(phase<2){const first=riverLab&&phase===0;chapter.phase++;if(first)autoplayNext=!chapter.tasks[1]?.done;ctx.save();restart(keyboard||first);}
       else ctx.finishActivity();
     };
     advanceTimer=setTimeout(tick,wait);
@@ -187,11 +190,11 @@ export function mount(ctx) {
   };
 
   function showHint(){
-    const cues=HINTS[ctx.s.id]?.[ctx.step]?.[chapter.phase]||[initialHint];
+    const cues=hintCues()||[initialHint];
     ctx.sound('hint',{force:true});
     ctx.modal('리버의 탐구 힌트',`<div class="hint-card"><img src="/assets/hero-lens.webp" alt="힌트를 주는 리버"><div><span class="eyebrow">${escapeHTML(PHASES[ctx.s.id][ctx.step][chapter.phase])}</span><p id="hint-copy">${escapeHTML(cues[hintIndex%cues.length])}</p><span id="hint-progress">힌트 ${hintIndex%cues.length+1} / ${cues.length}</span></div></div><div class="hint-actions"><button class="secondary" id="hint-more"${hintIndex>=cues.length-1?' disabled':''}>한 걸음 더</button><button class="primary" id="hint-return">직접 해 볼게</button></div>`,(dialog,close)=>{
       workHint();playGuideText(cues[hintIndex%cues.length]);
-      function workHint(){const w=chapter.work[chapter.phase]??={};recordHint(w,ctx.s.id,ctx.step,chapter.phase,hintIndex%cues.length);ctx.save();}
+      function workHint(){const w=chapter.work[chapter.phase]??={};recordHint(w,ctx.s.id,ctx.step,chapter.phase,hintIndex%cues.length,hintOverride?.kinds?.[hintIndex%cues.length]);ctx.save();}
       $('#hint-more',dialog).onclick=()=>{hintIndex=Math.min(cues.length-1,hintIndex+1);workHint();$('#hint-copy',dialog).textContent=cues[hintIndex];playGuideText(cues[hintIndex]);$('#hint-more',dialog).disabled=hintIndex===cues.length-1;$('#hint-progress',dialog).textContent=`힌트 ${hintIndex+1} / ${cues.length}`;};
       $('#hint-return',dialog).onclick=close;
     });
@@ -203,9 +206,9 @@ export function mount(ctx) {
   $('#speech').after(more);
   function autoHint(level){
     if(closed||phaseDone||!level||document.hidden||document.querySelector('dialog[open]'))return;
-    const cues=HINTS[ctx.s.id]?.[ctx.step]?.[chapter.phase];if(!cues?.length||level<=autoShown||autoShown>=cues.length)return;
+    const cues=hintCues();if(!cues?.length||level<=autoShown||autoShown>=cues.length)return;
     autoShown=Math.min(level,cues.length);hintIndex=autoShown-1;
-    recordHint(chapter.work[chapter.phase]??={},ctx.s.id,ctx.step,chapter.phase,hintIndex);ctx.save();
+    recordHint(chapter.work[chapter.phase]??={},ctx.s.id,ctx.step,chapter.phase,hintIndex,hintOverride?.kinds?.[hintIndex]);ctx.save();
     autoCue=cues[hintIndex];ctx.sound('hint',{force:true});ctx.say(autoCue);more.hidden=autoShown>=cues.length;
   }
   more.onclick=()=>autoHint(autoShown+1);
@@ -213,7 +216,11 @@ export function mount(ctx) {
   const speechWatch=new MutationObserver(()=>{if($('#speech').textContent.trim()!==autoCue)more.hidden=true;});
   speechWatch.observe($('#speech'),{childList:true,characterData:true,subtree:true});
   const armQuiet=()=>{clearTimeout(quietTimer);quietTimer=setTimeout(()=>{if(voiceBusy()||playback.playing){armQuiet();return;}autoHint(hintLevel({quietSeconds:15}));},15000);};
+  // A scene may swap in hints for a sub-step (marking a prediction, picking where the water came out) until it is done.
+  const hintCues=()=>hintOverride?.cues||HINTS[ctx.s.id]?.[ctx.step]?.[chapter.phase];
   const miss=()=>{misses++;autoHint(hintLevel({misses}));};
+  // A correction a scene reports itself (api.miss) is not counted again when the drop handler sees the same reply.
+  const noteMiss=()=>{missSaid=said;miss();};
   page.addEventListener('pointerdown',armQuiet,true);document.addEventListener('keydown',armQuiet,true);
   const tool=TOOLS[ctx.s.id],toolButton=$('#earned-tool');
   if(tool&&(ctx.state.completed.includes(tool.stage)||ctx.admin)){
@@ -243,7 +250,7 @@ export function mount(ctx) {
     create(){
       if(closed)return;
       activeScene=this;restarting=false;hooks=null;toolHandler=null;zoomed=false;sceneCleanups=[];
-      hintIndex=0;initialHint='';misses=0;autoShown=0;autoCue='';more.hidden=true;armQuiet();
+      hintIndex=0;initialHint='';misses=0;autoShown=0;autoCue='';missSaid=-1;hintOverride=null;more.hidden=true;armQuiet();
       ctx.controls.innerHTML='';$('#quest-meter').textContent='';
       $('.stage-loader',ctx.root)?.remove();
       updateCompletion();
@@ -281,7 +288,7 @@ export function mount(ctx) {
         if(!moved&&selected&&pressed!==selected){
           const at=scene.cameras.main.getWorldPoint(p.x,p.y);
           const object=selected,config=draggables.get(object),home={x:object.x,y:object.y};clearSelection();
-          if(config&&object.active){scene.tweens.killTweensOf(object);object.setPosition(at.x,at.y);config.onMove?.(object,at.x,at.y,at);const before=said,accepted=(config.onTap||config.onDrop)?.(object,object.x,object.y,at)===true;if(!accepted&&object.active)object.setPosition(home.x,home.y);if(accepted)misses=0;else if(said!==before)miss();ctx.sound(accepted?'place':'retry');}
+          if(config&&object.active){scene.tweens.killTweensOf(object);object.setPosition(at.x,at.y);config.onMove?.(object,at.x,at.y,at);const before=said,accepted=(config.onTap||config.onDrop)?.(object,object.x,object.y,at)===true;if(!accepted&&object.active)object.setPosition(home.x,home.y);if(accepted)misses=0;else if(said!==before&&missSaid!==said)miss();ctx.sound(accepted?'place':'retry');}
         }else if(!moved&&pressed){
           const action=draggables.get(pressed)?.onPick;
           if(action){clearSelection();action();}else select(pressed);
@@ -296,7 +303,10 @@ export function mount(ctx) {
         save:ctx.save,modal:ctx.modal,completed:phaseDone,
         stopAutoplay:stopAuto,
         autoplay(config){auto=config;playback.configure(config);paintAuto();},
-        task(title,hint){ctx.instruction(title);ctx.say(initialHint?hint:ACTION_CUES[ctx.s.id][ctx.step][phase]);initialHint=hint;},
+        // lead: the scene's first step is not the stage's usual gesture (a prediction mark), so its own hint is said at once.
+        task(title,hint,lead=false){ctx.instruction(title);ctx.say(initialHint||lead?hint:ACTION_CUES[ctx.s.id][ctx.step][phase]);initialHint=hint;},
+        hints(set){if(hintOverride?.cues===set?.cues)return;hintOverride=set||null;hintIndex=0;autoShown=0;misses=0;more.hidden=true;},
+        miss:noteMiss,
         say(text,success=false){said++;ctx.say(text);if(success)ctx.chime();},
         counter(done,total,label){
           const key=label+' '+Math.min(done,total)+' / '+total;
@@ -325,14 +335,8 @@ export function mount(ctx) {
           if(fresh){
             ctx.chime();
             if(!reduced)$('#river-status').animate([{transform:'translateY(3px)',opacity:.65},{transform:'translateY(0)',opacity:1}],{duration:240,easing:'ease-out'});
-            if(riverLab&&phase===0){
-              chapter.phase=1;autoplayNext=!chapter.tasks[1]?.done;ctx.save();restart(true);
-            }else if(riverLab&&phase===2){
-              // The concept film clears the effects when it opens, so the success chime (1.15 s, plus its start-up) is heard out first.
-              const scene=activeScene;
-              advanceTimer=setTimeout(()=>{advanceTimer=0;if(!closed&&!restarting&&activeScene===scene&&chapter.phase===phase&&!document.querySelector('dialog[open]'))ctx.finishActivity();},1400);
-            }
-            else scheduleAdvance(phase,summary);
+            // River's first run and its last step wait like the others, so the conclusion line under the scene is read first.
+            scheduleAdvance(phase,summary);
           }
         },
         image(key,x,y,w,h,{sceneBackground=true}={}){
@@ -457,7 +461,7 @@ export function mount(ctx) {
             let accepted=false;const before=said;
             try{accepted=onDrop?.(object,object.x,object.y,worldPoint(pointer))===true;}finally{object.setDepth(depth);}
             // A drop the scene answered with a correction counts as a miss for the auto hint.
-            if(accepted){ctx.sound('place');misses=0;}else if(said!==before)miss();
+            if(accepted){ctx.sound('place');misses=0;}else if(said!==before&&missSaid!==said)miss();
             if(!accepted&&object.active)scene.tweens.add({targets:object,x:home.x,y:home.y,duration:reduced?0:180,ease:'Sine.easeOut'});
           });
           return object;

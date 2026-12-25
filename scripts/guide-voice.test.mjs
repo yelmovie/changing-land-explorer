@@ -96,14 +96,14 @@ test('reward popups read the village change and each villain line has its own sh
 });
 
 test('intro, concept, tower and hint popups point at shipped recordings of their exact text',async()=>{
- const{HINTS}=await import('../src/adventure/hints.js');
+ const{HINTS,STEP_HINTS}=await import('../src/adventure/hints.js');
  const{OPERATIONS}=await import('../src/field-operation-model.js');
  const ending=readFileSync(new URL('../src/ending.js',import.meta.url),'utf8');
  const scenes=Function('return '+ending.slice(ending.indexOf('const KEY_SCENES=')+17,ending.indexOf('};',ending.indexOf('const KEY_SCENES='))+1))();
  const concepts=readFileSync(new URL('../src/concepts.js',import.meta.url),'utf8');
  const CONCEPTS=Function('return '+concepts.slice(concepts.indexOf('export const CONCEPTS = ')+24,concepts.indexOf('\n};',concepts.indexOf('export const CONCEPTS = '))+3))();
  const lines=[...STAGES.map(s=>s.intro),...Object.values(OPERATIONS).map(o=>o.goal),
-  ...Object.values(HINTS).flat(3),
+  ...Object.values(HINTS).flat(3),...Object.values(STEP_HINTS).flatMap(h=>h.cues),
   ...Object.values(scenes).map(k=>k.points.map(([term,text])=>term+' — '+text).join(' ')),
   ...Object.values(CONCEPTS).flat().flatMap(c=>[...c.cues,c.summary])];
  const pending=new Set();

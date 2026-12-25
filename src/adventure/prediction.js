@@ -2,7 +2,7 @@
 // the run waits for that mark, and afterwards the mark and the real spot are shown together. Nothing is judged.
 export const PREDICT_PIN='art/predict-pin-v1';
 
-/** zone {x,y,w,h} takes the mark; actual {x,y,r,label} is ringed once shown. The mark lives in work.predict. */
+/** zone {x,y,w,h} takes the mark; actual {x,y,r,label} is ringed once shown; open(x,y) may refuse a spot. The mark lives in work.predict. */
 export function prediction(scene,api,{work,zone,actual,open=()=>true,onMark}){
   const layer=scene.add.container(0,0).setDepth(30);
   const hit=scene.add.zone(zone.x+zone.w/2,zone.y+zone.h/2,zone.w,zone.h).setInteractive().setDepth(-1);
@@ -23,7 +23,7 @@ export function prediction(scene,api,{work,zone,actual,open=()=>true,onMark}){
     layer.add([pin,tag]);
   }
   hit.on('pointerup',pointer=>{
-    if(shown||!open()||globalThis.document?.querySelector('dialog[open]'))return;
+    if(shown||!open(pointer.worldX,pointer.worldY)||globalThis.document?.querySelector('dialog[open]'))return;
     const first=!work.predict;
     work.predict={x:Math.round(pointer.worldX),y:Math.round(pointer.worldY)};api.save();paint();
     if(first){api.sound?.('place');onMark?.();}

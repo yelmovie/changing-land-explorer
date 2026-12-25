@@ -85,7 +85,7 @@ try{
       await target.waitFor();await inspect(page,`${width}x${height}-volcano-sign-selected`);await target.tap();
      }else{const grip=page.locator('.evac-grip');await grip.focus();await grip.press('ArrowRight');await grip.press('ArrowRight');await grip.press('Enter');}
      assert.equal(await page.locator('.evac-map').getAttribute('data-evac-choice'),site);
-     assert.equal(await page.locator('[data-operation="flow"]').isDisabled(),false);
+     assert.equal(await page.locator('[data-operation="flow"]').getAttribute('aria-disabled'),'false');
      await inspect(page,`${width}x${height}-${id}-${n}`);continue;
     }
     if(id==='volcano'&&action==='flow'){
@@ -93,7 +93,15 @@ try{
      await page.locator('[data-operation="flow"]').click();
      await page.locator(`.evac-map[data-evac-phase="${success?'held':'blocked'}"]`).waitFor();
      assert.equal(await page.locator(`.evac-sign[data-evac-sign="${success?'held':'blocked'}"]`).count(),1);
-     if(!success){assert.equal(await page.locator('.evac-splash').count(),1);assert.equal(await page.locator('[data-operation="flow"]').isDisabled(),true);}
+     if(!success){
+      assert.equal(await page.locator('.evac-splash').count(),1);
+      // Locked until a sign stands again (7번 고도화 보완 5): a press only says to set the sign first.
+      const flow=page.locator('[data-operation="flow"]');
+      assert.equal(await flow.getAttribute('aria-disabled'),'true');
+      // aria-disabled keeps it pressable for people; Playwright needs force to press it.
+      await flow.click({force:true});assert.equal(await page.locator('#operation-message').textContent(),'길 위 동그라미에 표지판을 먼저 세워 줘.');
+      assert.equal(await page.locator('.evac-map').getAttribute('data-evac-phase'),'blocked');
+     }
      await inspect(page,`${width}x${height}-${id}-${n}`);
      if(success)await page.locator('.operation-win').waitFor();
      continue;

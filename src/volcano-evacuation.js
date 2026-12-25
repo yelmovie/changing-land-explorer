@@ -5,7 +5,7 @@ export const SIGN_ART='/assets/art/volcano-evac-sign-v1.webp';
 const SLOPE_ART='/assets/art/volcano-evac-slope-v1.webp',LAVA_ART='/assets/art/volcano-lava-v1.webp';
 export const SIGN_SITES={
  low:{label:'골짜기 아래 길',at:[452,384],trail:'M318 262 Q392 322 452 384 T574 480'},
- high:{label:'높은 능선 위 길',at:[648,226],trail:'M420 154 Q556 188 648 226 T886 326'},
+ high:{label:'높은 길',at:[648,226],trail:'M420 154 Q556 188 648 226 T886 326'},
  crater:{label:'분화구 옆 길',at:[300,116],trail:'M150 124 Q232 136 314 118 T392 108'}
 };
 // Pool in the crater, then down the gully (the lowest ground) to the bottom edge.
@@ -27,7 +27,7 @@ export function evacuationScene(choice,phase,tested,flowControl){
  const buttons=ids.map((id,i)=>{const [x,y]=SIGN_SITES[id].at;return `<button type="button" class="bridge-place" data-evac-place="${id}" aria-label="${i+1}번 자리(${SIGN_SITES[id].label})에 표지판 세우기" style="left:${x/10}%;top:${(y-24)/5.62}%" hidden>${i+1}</button>`;}).join('');
  // When the lava reached the sign, a splash sits at its foot so the reason stays visible while the message is read.
  const splash=phase==='blocked'&&site?`<ellipse class="evac-splash" cx="${site.at[0]}" cy="${site.at[1]-4}" rx="50" ry="15"/>`:'';
- return '<div class="bridge-map evac-map" data-evac-phase="'+(phase||'ready')+'" data-evac-choice="'+(choice||'')+'" data-evac-tested="'+(tested||'')+'"><figure class="bridge-photo"><img src="'+SLOPE_ART+'" alt="왼쪽 위 분화구에서 가운데 골짜기가 오른쪽 아래로 내려가요. 골짜기 오른쪽에는 높은 능선이 있어요.">'
+ return '<div class="bridge-map evac-map" data-evac-phase="'+(phase||'ready')+'" data-evac-choice="'+(choice||'')+'" data-evac-tested="'+(tested||'')+'"><figure class="bridge-photo"><img src="'+SLOPE_ART+'" alt="왼쪽 위 분화구에서 가운데 골짜기가 오른쪽 아래로 내려가요. 골짜기 오른쪽에는 높은 길이 있어요.">'
   +'<svg class="bridge-overlay" viewBox="0 0 1000 562" aria-hidden="true"><defs><pattern id="evac-lava" patternUnits="userSpaceOnUse" width="150" height="150"><image href="'+LAVA_ART+'" width="150" height="150"/></pattern></defs>'
   +trails+'<g class="evac-lava"><ellipse cx="228" cy="100" rx="74" ry="17"/><path class="evac-lava-edge" d="'+LAVA+'" pathLength="100"/><path class="evac-lava-flow" d="'+LAVA+'" pathLength="100"/></g>'
   +splash+(!locked?spots:'')+(site?sign(site,phase||'placed'):'')+'</svg>'

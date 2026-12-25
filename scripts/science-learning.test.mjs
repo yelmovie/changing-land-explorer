@@ -60,7 +60,7 @@ test('volcano field operation: lava reaches a sign in the low gully or at the cr
     const wrong = operate('volcano', state, 'flow');
     assert.equal(wrong.ok, false);assert.equal(wrong.state.done, false);assert.equal(wrong.state.choice, null);
     // The reason names where the lava went and what to compare, never the answer.
-    assert.match(wrong.message, /용암.*덮었어.*견주어/);assert.doesNotMatch(wrong.message, /능선|높은/);
+    assert.match(wrong.message, /용암.*덮었어.*비교해/);assert.doesNotMatch(wrong.message, /능선|높은|견주어/);
     state = wrong.state;
   }
   state = operate('volcano', state, 'sign:high').state;

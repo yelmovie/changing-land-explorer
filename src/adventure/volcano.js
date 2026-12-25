@@ -3,6 +3,7 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const near=(x,y,p,r=75)=>Math.hypot(x-p.x,y-p.y)<r;
 import {observationTour} from './observation-tour.js';
 import {prediction} from './prediction.js';
+import {STEP_HINTS} from './hints.js';
 import {eruptionMotion,stageArt} from '../volcano-motion.js';
 import {hasModel,openModel3D} from '../rock3d.js';
 import {MODEL_MOUTH as MOUTH,MODEL_FLOW as FLOW,modelScene,paintScene,drawShapes,modelEvidence} from '../observation-scenes.js';
@@ -26,18 +27,25 @@ function choicePanel(api,title,intro,items,choose){
 }
 
 function lens(scene,api,x,y,label='돋보기'){
-  if(scene.textures.exists('tool-lens'))return scene.add.container(x,y,[api.image('tool-lens',0,0,112,112),api.text(label,0,83,20)]).setSize(135,165);
+  // The caption sits on a light tag: below the lens it lies over dark rock.
+  const caption=()=>api.text(label,0,83,20).setBackgroundColor('#fff8e8').setPadding(8,3);
+  if(scene.textures.exists('tool-lens'))return scene.add.container(x,y,[api.image('tool-lens',0,0,112,112),caption()]).setSize(135,165);
   const g=scene.add.graphics().lineStyle(10,0x436b60).strokeCircle(0,0,37);
   g.fillStyle(0xdbf7ff,.3).fillCircle(0,0,32);
   g.lineStyle(13,0xb89055).lineBetween(27,27,61,61);
-  return scene.add.container(x,y,[g,api.text(label,0,83,20)]).setSize(125,155);
+  return scene.add.container(x,y,[g,caption()]).setSize(125,155);
 }
 
-function model(scene,api){
+function model(scene,api,{barrel=false}={}){
   const root=scene.add.container(0,0),liquid=scene.add.graphics(),waterLight=scene.add.graphics();let art,key='';
   function draw(parts,amount=0,motion=0){
     const next=parts.join(',');
-    if(next!==key||!art){key=next;art?.destroy(true);art=paintScene(scene,api,modelScene(parts,0),{background:false});root.add(art);root.add(liquid);root.add(waterLight);root.bringToTop(liquid);root.bringToTop(waterLight);}
+    if(next!==key||!art){
+      key=next;art?.destroy(true);art=paintScene(scene,api,modelScene(parts,0),{background:false});root.add(art);root.add(liquid);root.add(waterLight);root.bringToTop(liquid);root.bringToTop(waterLight);
+      // barrel: the painted plunger head and rod above the flange are cut away, so the knob that moves is the only handle.
+      const syringe=barrel&&art.list.find(o=>o.texture?.key==='art/volcano-syringe');
+      if(syringe){const f=syringe.frame;syringe.setCrop(0,f.height*.262,f.width,f.height*.738);}
+    }
     drawShapes(liquid,modelScene([],amount).layers);
     waterLight.clear();
     if(amount<=0)return;
@@ -121,14 +129,14 @@ function assemble(scene,api){
 function inject(scene,api){
   const d=api.data,w=api.work;w.push=clamp(w.push||0);w.flow=clamp(w.flow||0);
   let finished=!!api.completed,active=false,replay=null,flowClock=0;
-  const art=model(scene,api),stem=scene.add.graphics();
-  const pushTask=()=>api.task('주사기 손잡이를 천천히 아래로 밀어 봐','주사기 손잡이를 밀면 붉은 물이 관을 따라 올라가.');
+  const art=model(scene,api,{barrel:true}),stem=scene.add.graphics();
+  const pushTask=()=>{api.hints(null);api.task('주사기 손잡이를 천천히 아래로 밀어 봐','주사기 손잡이를 밀면 붉은 물이 관을 따라 올라가.');};
   // The learner first marks where the red water will go; the pool it really reaches is ringed after the run.
   const end=FLOW.at(-1),guess=prediction(scene,api,{work:w,zone:{x:280,y:200,w:600,h:360},actual:{x:end.x,y:end.y,r:70,label:'붉은 물이 모인 곳'},open:()=>!finished&&w.push===0,onMark:pushTask});
   const MARK=['붉은 물은 어디로 흐를까?','붉은 물이 흘러가 모일 곳을 모형에서 눌러 표시해 줘. 표시하면 주사기를 밀 수 있어.'];
   // Only the drag on the handle waits for the mark; the slider and the helper's autoplay go on as before.
   const needMark=()=>!finished&&w.push===0&&!guess.marked();
-  if(needMark())api.task(...MARK);else pushTask();
+  if(needMark()){api.task(...MARK,true);api.hints(STEP_HINTS.volcanoMark);}else pushTask();
   // Flat fallback until the painted push knob loads; the arrow stays as the drag cue.
   const cap=scene.add.graphics().fillStyle(0x284f44,.22).fillRoundedRect(-49,-15,102,38,16)
     .fillStyle(0x3a8975).fillRoundedRect(-52,-22,104,35,15).lineStyle(2,0x245b50,.9).strokeRoundedRect(-52,-22,104,35,15)
@@ -163,16 +171,17 @@ function inject(scene,api){
     draw();
   }
   const stop=()=>{active=false;};
-  api.drag(handle,{onMove(obj,x,y){if(!needMark())push((y-185)/145);},onDrop(obj,x,y){if(needMark()){api.say(MARK[1]);return false;}push((y-185)/145);return true;}});
+  // Like the watering can: a press on the handle before the mark says what to mark; after it, press-then-place goes on as usual.
+  api.drag(handle,{onPick(){if(needMark()){api.say(MARK[1]);return;}api.select(handle);},onMove(obj,x,y){if(!needMark())push((y-185)/145);},onDrop(obj,x,y){if(needMark()){api.say(MARK[1]);return false;}push((y-185)/145);return true;}});
   api.autoplay({label:'붉은 물 분출 관찰',interval:650,allowWhenComplete:true,ready:()=>true,stop,
     advance(){push(finished&&(!replay||replay.flow>=1)?.16:view().push+.16);}
   });
   function finish(){
     if(finished)return;
-    finished=true;active=false;w.flow=1;w.push=1;d.injected=1;d.modelTime=1;api.save();draw();guess.reveal();
+    finished=true;active=false;w.flow=1;w.push=1;d.injected=1;d.modelTime=1;api.save();draw();guess.reveal();watch.setVisible(false);
     api.finish('붉은 물이 꼭대기 구멍으로 나와 경사면을 따라 흘렀어.');
   }
-  draw();if(finished)guess.reveal();
+  draw();if(finished){guess.reveal();watch.setVisible(false);}
   api.range('주사기 손잡이 밀기',Math.round(w.push*100),0,100,value=>{api.stopAutoplay();push(Number(value)/100);});
   if(!finished&&w.push>=.98&&w.flow>=.98)api.actions([{id:'model-run-saved',label:'분출 관찰 확인',onClick:finish,primary:true}]);
   return {update(time,delta){
@@ -218,20 +227,22 @@ function trace(scene,api){
       guide.fillStyle(active?0xffdfa0:0xfff6db,active?1:.77).fillCircle(x,y,active?23:17);
       guide.lineStyle(active?3:2,active?0x784936:0x876f56,.94).strokeCircle(x,y,active?23:17);
     });
+    // While the outlet is being picked the hints ask where the water first showed; the flow hints come after.
+    api.hints(showingPath?null:STEP_HINTS.volcanoMouth);
     api.task(showingPath?'물이 흐른 길을 이어 봐':'붉은 물이 나온 곳을 찾아 봐',showingPath?'꼭대기 1번부터 차례로 누르거나, 손가락으로 점을 이어 봐.':'그림에서 붉은 물이 밖으로 나온 곳의 번호를 눌러 봐.');
     api.counter(Number(showingPath)+w.path,6,'물길 연결');
     canvas?.setAttribute('aria-label',showingPath?'물길 잇기. 꼭대기부터 숫자 1, 2, 3, 4, 5를 차례로 눌러.':'물의 출구 찾기. 1번 주사기, 2번 꼭대기 구멍, 3번 쟁반.');
   }
   function chooseSource(index){
     if(w.mouth||index<0)return false;
-    if(index!==1){api.say(index===0?'주사기는 물을 밀어 넣는 곳이야. 물이 밖으로 나온 곳을 찾아 봐.':'쟁반은 흐른 물이 모인 곳이야. 물이 처음 나온 곳을 찾아 봐.');return false;}
+    if(index!==1){api.say(index===0?'주사기는 물을 밀어 넣는 곳이야. 물이 밖으로 나온 곳을 찾아 봐.':'쟁반은 흐른 물이 모인 곳이야. 물이 처음 나온 곳을 찾아 봐.');api.miss();return false;}
     w.mouth=true;
     api.record({id:'model-mouth',kind:'model',...modelEvidence(d),asset:'volcano-lab',label:'물이 나온 입구',point:{x:MOUTH.x/1200,y:MOUTH.y/640},time:1,claim:'mouth',text:'붉은 물이 꼭대기의 구멍으로 나왔어.'});
     guideDraw();api.say('꼭대기 구멍에서 나왔어. 이제 1번부터 경사면의 점을 이어 봐.',true);api.save();return true;
   }
   function link(index,feedback=false){
     if(!w.mouth||w.path===FLOW.length||index<0)return false;
-    if(index!==w.path){if(feedback&&index>w.path)api.say((w.path+1)+'번부터 이어 봐. 물은 높은 곳에서 낮은 곳으로 흘러.');return false;}
+    if(index!==w.path){if(feedback&&index>w.path){api.say((w.path+1)+'번부터 이어 봐. 물은 높은 곳에서 낮은 곳으로 흘러.');api.miss();}return false;}
     w.path++;guideDraw();api.save();
     if(w.path===FLOW.length){
       d.modelTime=1;

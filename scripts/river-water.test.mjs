@@ -21,7 +21,7 @@ function experiment({prediction=true,completed=false,phase=0,marks}={}){
   const data={evidence:{},runs:[],...(prediction?{prediction:{x:.75,y:.65}}:{})},work={pour:completed?1:0,sweeps:[],...(marks?{marks}:{})};
   const api={step:0,phase,data,work,completed,
     image:(_key,x,y)=>object(x,y),hero:(...args)=>{heroes.push(args);return object();},text:(text,x,y)=>{texts.push(text);return object(x,y);},
-    save:()=>saves++,task(){},say(){},counter(){},sound(){},spark(){},range:()=>({value:100}),
+    save:()=>saves++,task(){},hints(){},miss(){},say(){},counter(){},sound(){},spark(){},range:()=>({value:100}),
     drag:(o,handlers)=>drags.push({o,handlers}),
     actions:list=>{for(const key of Object.keys(actions))delete actions[key];for(const a of list)actions[a.id]=a.onClick;},
     autoplay:config=>auto=config,stopAutoplay:()=>{stops++;auto.stop();},

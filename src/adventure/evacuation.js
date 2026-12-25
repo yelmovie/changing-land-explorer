@@ -95,7 +95,7 @@ export function setupEvacuation(scene,api){
    const dx=target.x-current.x,dy=target.y-current.y,dist=Math.hypot(dx,dy),travel=Math.min(dist,Math.min(delta,50)*.17);
    if(dist<.1){target=null;marker.clear();draw(false);return;}
    const next={x:current.x+dx/dist*travel,y:current.y+dy/dist*travel},hit=evacuationCollision(current,next,config);
-   if(hit){target=null;marker.clear();blockedUntil=clock+900;view3d?.blocked(hit);api.say(hit+' 멈췄어. 기록은 그대로야. 다른 길로 천천히 돌아가자.');hud();draw(false);return;}
+   if(hit){target=null;marker.clear();blockedUntil=clock+900;view3d?.blocked(hit);api.say(hit+' 멈췄어. 기록은 그대로야. 다른 길로 천천히 돌아가자.');api.miss?.();hud();draw(false);return;}
    current=next;const a=points.at(-2),b=points.at(-1);
    if(a&&Math.abs((b.x-a.x)*(current.y-b.y)-(b.y-a.y)*(current.x-b.x))<1e-7&&(b.x-a.x)*(current.x-b.x)+(b.y-a.y)*(current.y-b.y)>0)points[points.length-1]={...current};
    else if(points.length<4096)points.push({...current});else{stop();api.say('많이 걸었네! 다시 도전해서 더 짧은 안전길을 찾아보자.');return;}

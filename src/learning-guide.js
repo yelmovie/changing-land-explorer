@@ -12,7 +12,7 @@ export const LEARNING_GUIDE=[
  {id:'volcano',title:'화산 연구소',standard:'4과11-02',source:'https://www.usgs.gov/publications/volcanic-gas',
   activities:[
    {goal:'화산 모형에서 분출구와 흘러가는 길을 관찰해요.',action:'모형 조립·붉은 물이 갈 곳 먼저 표시·주사기 밀기·흐름 추적',evidence:'조립한 모형과 붉은 물의 출구·경사면 기록'},
-   {goal:'실제 화산의 분출물과 모형의 한계를 비교해요.',action:'분출물 탐사·공통점과 차이 연결',evidence:'네 분출물 및 같은 점·다른 점의 비교'}
+   {goal:'실제 화산의 분출물과 모형의 한계를 비교해요.',action:'분출물 탐사·공통점과 차이 연결·현장 작전(세 길 중 하나에 대피 표지판을 세우고 용암을 흘려 봄)',evidence:'네 분출물 및 같은 점·다른 점의 비교, 용암이 닿지 않은 높은 길'}
   ],transfer:'붉은 물이 보여 주는 것과 보여 주지 못하는 것을 말로 설명해요.',caution:'붉은 물은 실제 용암의 온도와 화산 분출의 원인을 재현하지 않아요.'},
  {id:'rocks',title:'암석 공방',standard:'4과11-03',source:'https://www.nps.gov/subjects/geology/igneous.htm',
   activities:[

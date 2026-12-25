@@ -1,7 +1,7 @@
 // These are teaching models, not real-world hazard or engineering predictions.
 export const OPERATIONS={
  river:{title:'물길을 읽고 조사 다리 놓기',goal:'물의 흔적을 조사하고, 점검된 양쪽 받침에 다리를 놓아 리버를 보내 줘.',background:'river-canyon-v2',steps:3},
- volcano:{title:'대피 표지판 세우고 용암 흘려 보기',goal:'용암이 어디로 흐를지 생각해 대피 표지판을 세우고, 용암을 흘려 확인해 줘.',background:'volcano-caldera-v2',steps:1},
+ volcano:{title:'대피 표지판 세우고 용암 흘려 보기',goal:'마을 사람들이 안전하게 피할 길은 어디일까? 그 길에 표지판을 세워 봐.',background:'volcano-caldera-v2',steps:1},
  city:{title:'화산재 안내소 운영하기',goal:'관측 소식을 보고 주민에게 필요한 대응을 배치해 줘.',background:'city-message-square-v2',steps:3},
  safety:{title:'몸을 보호하고 넓은 곳으로',goal:'흔들릴 때 몸을 보호하고, 멈춘 뒤 안내를 따라 이동해 줘.',background:'safety-evacuation-garden-v2',steps:4}
 };
@@ -57,10 +57,10 @@ export function operate(id,raw,action){
   }
   if(action==='flow'){
    if(!SIGN_CHOICES.includes(s.choice))return fail('길 위 동그라미에 표지판을 먼저 세워 줘.');
-   if(s.choice==='high')return pass('용암은 낮은 골짜기를 따라 흘렀어. 높은 능선 위 표지판 길은 그대로야.');
+   if(s.choice==='high')return pass('용암은 낮은 골짜기를 따라 흘렀어. 높은 길 위 표지판은 그대로야.');
    const reason=s.choice==='low'?'용암이 낮은 골짜기를 따라 흘러와 표지판 길을 덮었어.':'분화구에서 넘친 용암이 바로 옆 표지판 길을 덮었어.';
    s.choice=null;
-   return fail(reason+' 용암이 흐른 곳과 견주어 다른 자리에 세워 봐.');
+   return fail(reason+' 용암이 흐른 곳과 비교해 다른 자리에 세워 봐.');
   }
   return {state:s,changed:false,message:'표지판을 세우고 용암을 흘려 봐.'};
  }

@@ -4,6 +4,7 @@ import {OPERATIONS,operationState,operate,freshOperation} from './field-operatio
 import {createPlayback} from './adventure/playback.js';
 import {BRIDGE_SITES,bridgeExperiment,bindBridgePlacement,bridgeCrossing,bindBridgeCrossing} from './bridge-experiment.js';
 import {SIGN_SITES,evacuationScene,bindSignPlacement} from './volcano-evacuation.js';
+const NO_SIGN='길 위 동그라미에 표지판을 먼저 세워 줘.';
 const RIVER_CLUES=[
  ['erosion','깎인 물가',16,34],
  ['transport','움직이는 흙',49,61],
@@ -31,7 +32,7 @@ export function mountOperation({id,data,save,shell,sound,isAutoplayEnabled,onCom
   crossingCleanup();crossingCleanup=()=>{};
   const background=id==='safety'&&model.step<2?'safety-island-classroom-v2':spec.background;
   $('.field-operation').style.setProperty('--operation-bg',`url('/assets/art/${background}.webp')`);
-  $('.operation-progress').textContent=`현장 작전 ${Math.min(model.step+1,spec.steps)} / ${spec.steps}`;
+  $('.operation-progress').textContent=`현장 작전 ${Math.min(model.step+1,spec.steps)} / ${spec.steps}`;$('.operation-progress').hidden=spec.steps===1;
   $('#operation-message').innerHTML=scienceText(model.done?'작전 성공!':message,id);$('#operation-finish').hidden=!model.done;
   $('.operation-scene').dataset.operation=id;
   $('.operation-scene').dataset.step=model.step;
@@ -59,7 +60,9 @@ export function mountOperation({id,data,save,shell,sound,isAutoplayEnabled,onCom
   });
   const flowLava=board.querySelector('[data-operation="flow"]');
   if(flowLava){
-   flowLava.disabled=!Object.hasOwn(SIGN_SITES,model.choice)||lavaPhase==='running'||lavaPhase==='held';
+   // Without a sign the button looks locked but still answers a press with what to do first.
+   flowLava.disabled=lavaPhase==='running'||lavaPhase==='held';
+   flowLava.setAttribute('aria-disabled',String(!Object.hasOwn(SIGN_SITES,model.choice)));
    bindSignPlacement(board,{place:site=>act('sign:'+site,true),miss:()=>{
     message='표지판을 길 위 동그라미 안에 세워 봐.';
     $('#operation-message').textContent=message;
@@ -93,7 +96,8 @@ export function mountOperation({id,data,save,shell,sound,isAutoplayEnabled,onCom
  }
  // Volcano: the lava runs down the low ground first; the result picture stays while its message is read.
  function runLava(){
-  if(!Object.hasOwn(SIGN_SITES,model.choice)||lavaPhase==='running'||lavaPhase==='held')return;
+  if(lavaPhase==='running'||lavaPhase==='held')return;
+  if(!Object.hasOwn(SIGN_SITES,model.choice)){message=NO_SIGN;$('#operation-message').textContent=message;sound('retry',{force:true});return;}
   const result=operate(id,model,'flow'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   lavaTested=model.choice;lavaPhase='running';
   message='용암이 흘러내려. 표지판 길이 어떻게 되는지 살펴봐.';

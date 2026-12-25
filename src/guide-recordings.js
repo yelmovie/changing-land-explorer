@@ -2635,12 +2635,6 @@ export const guideRecordings={
     "voice": "elevenlabs-hun",
     "duration": 4.88
   },
-  "guide-speech-211": {
-    "file": "el/guide-speech-211.mp3",
-    "text": "용암이 어디로 흐를지 생각해 대피 표지판을 세우고, 용암을 흘려 확인해 줘.",
-    "voice": "elevenlabs-hun",
-    "duration": 5.43
-  },
   "guide-speech-212": {
     "file": "el/guide-speech-212.mp3",
     "text": "표지판을 세웠어. 용암을 흘려 길이 어떻게 되는지 확인해 봐.",
@@ -2652,24 +2646,6 @@ export const guideRecordings={
     "text": "용암이 흘러내려. 표지판 길이 어떻게 되는지 살펴봐.",
     "voice": "elevenlabs-hun",
     "duration": 4.39
-  },
-  "guide-speech-214": {
-    "file": "el/guide-speech-214.mp3",
-    "text": "용암이 낮은 골짜기를 따라 흘러와 표지판 길을 덮었어. 용암이 흐른 곳과 견주어 다른 자리에 세워 봐.",
-    "voice": "elevenlabs-hun",
-    "duration": 7.37
-  },
-  "guide-speech-215": {
-    "file": "el/guide-speech-215.mp3",
-    "text": "분화구에서 넘친 용암이 바로 옆 표지판 길을 덮었어. 용암이 흐른 곳과 견주어 다른 자리에 세워 봐.",
-    "voice": "elevenlabs-hun",
-    "duration": 7.29
-  },
-  "guide-speech-216": {
-    "file": "el/guide-speech-216.mp3",
-    "text": "용암은 낮은 골짜기를 따라 흘렀어. 높은 능선 위 표지판 길은 그대로야.",
-    "voice": "elevenlabs-hun",
-    "duration": 6.01
   },
   "guide-speech-217": {
     "file": "el/guide-speech-217.mp3",
@@ -2694,5 +2670,65 @@ export const guideRecordings={
     "text": "무엇을 보고 이 표본함을 골랐어? 하나를 눌러 붙여 줘.",
     "voice": "elevenlabs-hun",
     "duration": 4.23
+  },
+  "guide-speech-221": {
+    "file": "el/guide-speech-221.mp3",
+    "text": "마을 사람들이 안전하게 피할 길은 어디일까? 그 길에 표지판을 세워 봐.",
+    "voice": "elevenlabs-hun",
+    "duration": 5.36
+  },
+  "guide-speech-222": {
+    "file": "el/guide-speech-222.mp3",
+    "text": "물이 흐른 뒤 언덕에서 흙이 없어진 곳은 어디일까?",
+    "voice": "elevenlabs-hun",
+    "duration": 4.39
+  },
+  "guide-speech-223": {
+    "file": "el/guide-speech-223.mp3",
+    "text": "깎인 흙은 물을 따라 어디로 옮겨 가 모였을까?",
+    "voice": "elevenlabs-hun",
+    "duration": 4.0
+  },
+  "guide-speech-224": {
+    "file": "el/guide-speech-224.mp3",
+    "text": "새 돌의 전체 색과 알갱이를 먼저 봐.",
+    "voice": "elevenlabs-hun",
+    "duration": 3.19
+  },
+  "guide-speech-225": {
+    "file": "el/guide-speech-225.mp3",
+    "text": "양쪽 표본함의 관찰 기록과 새 돌을 비교해 봐.",
+    "voice": "elevenlabs-hun",
+    "duration": 3.76
+  },
+  "guide-speech-226": {
+    "file": "el/guide-speech-226.mp3",
+    "text": "물이 맨 처음 보인 곳은 어디였을까?",
+    "voice": "elevenlabs-hun",
+    "duration": 3.11
+  },
+  "guide-speech-227": {
+    "file": "el/guide-speech-227.mp3",
+    "text": "길 위 동그라미에 표지판을 먼저 세워 줘.",
+    "voice": "elevenlabs-hun",
+    "duration": 3.45
+  },
+  "guide-speech-228": {
+    "file": "el/guide-speech-228.mp3",
+    "text": "용암은 낮은 골짜기를 따라 흘렀어. 높은 길 위 표지판은 그대로야.",
+    "voice": "elevenlabs-hun",
+    "duration": 5.59
+  },
+  "guide-speech-229": {
+    "file": "el/guide-speech-229.mp3",
+    "text": "용암이 낮은 골짜기를 따라 흘러와 표지판 길을 덮었어. 용암이 흐른 곳과 비교해 다른 자리에 세워 봐.",
+    "voice": "elevenlabs-hun",
+    "duration": 7.68
+  },
+  "guide-speech-230": {
+    "file": "el/guide-speech-230.mp3",
+    "text": "분화구에서 넘친 용암이 바로 옆 표지판 길을 덮었어. 용암이 흐른 곳과 비교해 다른 자리에 세워 봐.",
+    "voice": "elevenlabs-hun",
+    "duration": 7.13
   }
 };

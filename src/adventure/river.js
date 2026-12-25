@@ -1,4 +1,5 @@
 import {prediction} from './prediction.js';
+import {STEP_HINTS} from './hints.js';
 import {observationTour} from './observation-tour.js';
 import {FIELD_POINTS, RIVER_MARKS} from '../learning-model.js';
 import {riverScene,drawShapes,drawCanvasShapes} from '../observation-scenes.js';
@@ -116,13 +117,14 @@ function experiment(scene,api) {
   let pouring=null,replayTime=null;
   w.pour=clamp(w.pour||0); w.sweeps??=[];
   let finished=api.completed===true&&w.pour>=.999;
-  const pourTask=()=>api.task(water===1?'물을 흘려 흙의 변화를 살펴보자':'물을 두 배로 주면 흙은 어떻게 될까?','물뿌리개를 눌러 물을 주고, 다시 눌러 멈춰 봐.');
+  const pourTask=()=>{api.hints(null);api.task(water===1?'물을 흘려 흙의 변화를 살펴보자':'물을 두 배로 주면 흙은 어떻게 될까?','물뿌리개를 눌러 물을 주고, 다시 눌러 멈춰 봐.');};
   // More water: the learner first marks where the soil will pile up most; the real pile is ringed after the run.
-  const guess=water===2?prediction(scene,api,{work:w,zone:{x:150,y:236,w:900,h:342},actual:{x:941,y:444,r:92,label:'실제로 쌓인 곳'},open:()=>!finished&&w.pour===0,onMark:pourTask}):null;
+  const guess=water===2?prediction(scene,api,{work:w,zone:{x:150,y:236,w:900,h:342},actual:{x:941,y:444,r:92,label:'실제로 쌓인 곳'},open:(x,y)=>!finished&&w.pour===0&&!inZone(x,y),onMark:pourTask}):null;
   const MARK=['물을 더 많이 부으면 언덕이 어떻게 될까?','흙이 가장 많이 쌓일 곳을 그림에서 눌러 표시해 줘. 표시하면 물을 줄 수 있어.'];
   // Only a press or drag on the can waits for the mark; keyboard and the helper's autoplay go on as before.
   const needMark=()=>!!guess&&!finished&&w.pour===0&&!guess.marked();
-  if(needMark())api.task(...MARK);else pourTask();
+  // The mark comes first, so its own line and hints lead; pressing the watering spot is not taken as a mark.
+  if(needMark()){api.task(...MARK,true);api.hints(STEP_HINTS.riverMark);}else pourTask();
   conditions(scene,api,water);
   const zone=scene.add.graphics().fillStyle(0xa8edf4,.24).fillRoundedRect(250,145+POUR_OFFSET,300,94,25).lineStyle(5,0x1e747d,1);
   zone.strokeRoundedRect(250,145+POUR_OFFSET,300,94,25);

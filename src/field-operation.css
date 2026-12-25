@@ -195,6 +195,9 @@
 @keyframes evac-tip {from{transform:none;filter:none}}
 .evac-on-map {position:absolute;min-width:48px;min-height:48px;translate:0 0}
 .evac-grip.bridge-tray img {max-height:44px}
+.evac-grip.bridge-tray span {font-size:18px}
+/* Lava button before a sign stands: a quieter, locked colour; a press still says to set the sign first. */
+#app .operation-scene[data-operation=volcano] .operation-center button:is(:disabled,[aria-disabled=true]) {background:#6a7a71;border-color:#c9d3cc;color:#f4f6ef;box-shadow:none;cursor:default}
 .evac-drag-image {width:clamp(64px,10vw,110px)}
 #operation-board[data-bridge-dragging] :is(.evac-sign,.evac-grip.bridge-tray img) {opacity:.2}
 @media(prefers-reduced-motion:reduce){
