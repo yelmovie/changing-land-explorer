@@ -122,8 +122,9 @@ export function mount(ctx) {
     next.innerHTML=(phase<2?'다음 발견':'개념 정리')+icon('arrow',22);
     next.classList.toggle('ready',phaseDone);
     const badge=$('#river-status');
-    badge.hidden=false;
-    badge.innerHTML=scienceText(SCIENCE_LEARNING[ctx.s.id].focus[ctx.step][phase],ctx.s.id);
+    const science=SCIENCE_LEARNING[ctx.s.id],wait=!phaseDone&&science.afterDone?.[ctx.step]?.includes(phase);
+    badge.hidden=wait;
+    badge.innerHTML=wait?'':scienceText(science.focus[ctx.step][phase],ctx.s.id);
     page.classList.toggle('phase-complete',phaseDone);
   }
   // A solved phase moves on by itself after the result is read (and its recorded line is heard).
