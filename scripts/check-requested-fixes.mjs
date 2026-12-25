@@ -27,6 +27,8 @@ async function beginPour(mode){
  else {const b=await page.locator('#activity canvas').first().boundingBox();await page.mouse.move(b.x+140*b.width/1200,b.y+515*b.height/640);await page.mouse.down();await page.mouse.move(b.x+400*b.width/1200,b.y+253*b.height/640,{steps:15});}
 }
 async function layout(label){
+ // A finished step shows its conclusion line, the page area shrinks at once and Phaser resizes its canvas a frame later.
+ await page.waitForFunction(()=>{const c=document.querySelector('#activity canvas')?.getBoundingClientRect(),a=document.querySelector('#activity')?.getBoundingClientRect();return !c||!a||(c.bottom<=a.bottom+1&&c.top>=a.top-1);},null,{timeout:2000}).catch(()=>{});
  const metrics=await page.evaluate(()=>{const c=document.querySelector('#activity canvas')?.getBoundingClientRect(),a=document.querySelector('#activity')?.getBoundingClientRect();const buttons=[...document.querySelectorAll('.adventure-toolbar button,#next')].filter(e=>e.getClientRects().length).map(e=>({text:e.textContent.trim(),rect:e.getBoundingClientRect().toJSON()}));return {width:innerWidth,height:innerHeight,horizontalOverflow:document.documentElement.scrollWidth>innerWidth+1,canvas:c?.toJSON(),surface:a?.toJSON(),buttons};});
  assert.equal(metrics.horizontalOverflow,false,label+' overflow');
  for(const b of metrics.buttons){assert.ok(b.rect.width>=47.5&&b.rect.height>=47.5,label+' target '+b.text);assert.ok(b.rect.bottom<=metrics.height+1,label+' hidden control '+b.text);}

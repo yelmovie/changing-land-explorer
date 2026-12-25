@@ -20,7 +20,7 @@ try{for(const [width,height]of [[915,412],[1024,768]]){
    s.drafts.safety={step:0,passed:[],data:{evidence:{},protect:{under:phase>1,head:phase>1,leg:false,stopped:false,confirmed:false},adventure:{version:1,chapters:{0:{phase,tasks:Object.fromEntries(Array.from({length:phase},(_,i)=>[i,{done:true}])),work:{}}}}}};m.enter(4,0);},phase);
   await page.waitForSelector('#activity canvas');await page.waitForFunction(()=>!document.querySelector('.stage-loader'));await page.waitForTimeout(300);
  };
- const nextPhase=async phase=>{const sel=`#activity[data-phase="${phase}"]`;if(!await page.waitForSelector(sel,{timeout:5000}).catch(()=>null)){await page.locator('#next.ready').tap();await page.waitForSelector(sel,{timeout:15000});}await page.waitForFunction(()=>!document.querySelector('.stage-loader'));await page.waitForTimeout(500);};
+ const nextPhase=async phase=>{const sel=`#activity[data-phase="${phase}"]`;if(!await page.waitForSelector(sel,{timeout:9000}).catch(()=>null)){await page.locator('#next.ready').tap();await page.waitForSelector(sel,{timeout:15000});}await page.waitForFunction(()=>!document.querySelector('.stage-loader'));await page.waitForTimeout(500);};
  const box=()=>page.locator('#activity canvas').first().boundingBox();
  const tapScene=async(x,y)=>{const b=await box();await page.touchscreen.tap(b.x+x*b.width/1200,b.y+y*b.height/640);await page.waitForTimeout(150);};
  // Touch targets in screen pixels at this viewport.

@@ -57,7 +57,8 @@ export async function mountEvacuation3D(scene,bridge){
  <canvas class="evac3d-mini" width="200" height="106" aria-hidden="true"></canvas>
  <div class="evac3d-banner" role="alert" hidden><strong>여진!</strong></div>
  <button class="evac3d-crouch" type="button" aria-keyshortcuts="Space" hidden>몸 낮추기 <kbd>Space</kbd></button>
- <div class="evac3d-result" hidden></div>`;
+ <div class="evac3d-result" hidden></div>
+ <div class="stage-loader evac3d-loading" role="status">리버가 탐험 도구를 꺼내고 있어요…</div>`;
  const view=renderer.domElement;view.className='evac3d-canvas';view.tabIndex=0;
  view.setAttribute('role','img');view.setAttribute('aria-label',`3D ${outside?'학교 밖':'학교 안'} 대피길. 위험 구역을 피해 ${place}까지 걸어가요.`);
  host.prepend(view);stage.append(host);
@@ -71,9 +72,15 @@ export async function mountEvacuation3D(scene,bridge){
  world.add(new THREE.HemisphereLight(0xfff6e2,0x5f6e52,1.55));
  const sun=new THREE.DirectionalLight(0xfff1d6,1.7);sun.position.set(-6,12,8);world.add(sun);
  const loader=new THREE.TextureLoader(),textures=[],disposables=[];
+ // On a slow connection untextured floors render black, so the loading note stays until every picture is in (or failed),
+ // and the yard opens after 4 s whatever is still missing.
+ let pending=0,built=false;
+ const loadingTimer=setTimeout(()=>{built=true;pending=0;settle();},4000);
+ function settle(){if(built&&pending<=0){clearTimeout(loadingTimer);host.querySelector('.evac3d-loading')?.remove();}}
  const track=o=>(disposables.push(o),o);
  function texture(url,ready){
-  const t=loader.load(url,()=>{ready?.(t);});t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;textures.push(t);return t;
+  pending++;const done=()=>{pending--;settle();};
+  const t=loader.load(url,()=>{ready?.(t);done();},undefined,done);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;textures.push(t);return t;
  }
  const W=p=>new THREE.Vector3((p.x-500)/S,0,(p.y-265)/S);
  const mat=(o)=>track(new THREE.MeshLambertMaterial(o));
@@ -390,7 +397,7 @@ export async function mountEvacuation3D(scene,bridge){
   for(const r of rules){r.read=false;paintRule(r);}
   placeBeacon();chips();last={...bridge.current};
  }
- chips();frame(0);
+ chips();frame(0);built=true;settle();
 
  const api={
   // Read-only numbers for the browser checks (host.evac3d.stats).
@@ -408,7 +415,7 @@ export async function mountEvacuation3D(scene,bridge){
   // A soft bump when River walks into a wall or a hazard zone in this view.
   blocked(msg){lastHazard={msg,at:clock};const h=hazardMeshes.get(msg);if(h)h.flash=900;if(visible)playCue('hurt-bump');},
   destroy(){
-   resize.disconnect();scene.scale.off('resize',fit);
+   clearTimeout(loadingTimer);resize.disconnect();scene.scale.off('resize',fit);
    window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);
    for(const t of textures)t.dispose();for(const d of disposables)d.dispose?.();
    renderer.dispose();renderer.forceContextLoss?.();host.remove();
