@@ -156,6 +156,7 @@ function inject(scene,api){
     api.counter(Math.round(v.flow*100),100,'붉은 물 관찰');
   }
   function push(value){
+    if(needMark())pushTask(); // the slider and autoplay push without the mark, so the prompt moves on to the push
     if(finished&&(!replay||replay.flow>=1))replay={push:0,flow:0};
     const v=view(),amount=clamp(value);v.push=Math.max(v.push,amount>=.95?1:amount);active=true;
     if(!finished){d.injected=v.push;api.save();}

@@ -145,6 +145,7 @@ function experiment(scene,api) {
     if(!finished)api.save();
   }
   function start(mode){
+    if(needMark())pourTask(); // autoplay and keys pour without the mark, so the prompt moves on to the pour
     if(finished){if(replayTime===null||replayTime>=1)replayTime=0;}
     else {w.inputModes??=[];if(!w.inputModes.includes(mode))w.inputModes.push(mode);}
     pouring=mode;

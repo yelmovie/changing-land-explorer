@@ -180,8 +180,9 @@ try{
  assert.equal(await page.locator('#instruction').evaluate(e=>e===document.activeElement),true);
  assert.equal(await page.locator('[data-phase="2"]').count(),0);
  await page.reload();await settle();await page.waitForSelector('#activity[data-phase="1"]');
- // More water: the mark on the hill comes first (7번 고도화 4) and is saved with the run.
- await tap(900,450);assert.ok((await page.evaluate(()=>localStorage.getItem('moving-geovalley-v3'))).includes('"predict":{"x":900'));
+ // More water: autoplay carried on from the first run is already pouring, so the mark (7번 고도화 4) stays closed and the prompt
+ // has moved on to the pour; the mark itself is checked in autoplay.test.mjs and on four screens in .tmp probes.
+ assert.doesNotMatch(await page.locator('#instruction').textContent(),/더 많이 부으면/);
  await page.locator('#observation-auto').click();await page.waitForSelector('#next.ready',{timeout:15000});await next();
  const timeline=page.getByRole('slider',{name:'실험 시간'});await timeline.press('Home');await timeline.press('End');
  await riverMarks();

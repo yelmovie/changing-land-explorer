@@ -184,6 +184,8 @@ test('volcano model run waits for a mark on the model, then flows whatever the m
  assert.equal(handle.onDrop(null,957,330),true);assert.ok(h.work.push>0);
  markZone(h).handlers.pointerup({worldX:700,worldY:480});assert.deepEqual(h.work.predict,{x:420,y:300},'the mark stays once the run started');
  h.tick(10000);h.destroy();
+ const auto=harness(volcano,0,1);auto.press();auto.tick(1500);
+ assert.ok(auto.work.push>0);assert.equal(auto.work.predict,undefined);assert.match(auto.said.at(-1),/주사기 손잡이를/,'autoplay pushes without the mark and the prompt moves on');auto.destroy();
 });
 test('completed model run shows the learner mark with the ringed pool',()=>{
  const h=harness(volcano,0,1,{completed:true,work:{push:1,flow:1,predict:{x:420,y:300}}});
@@ -196,5 +198,7 @@ test('river run with more water waits for a mark; the first run and old started 
  markZone(h).handlers.pointerup({worldX:900,worldY:450});assert.equal(h.said.at(-1),'물을 두 배로 주면 흙은 어떻게 될까?');
  can.onPick();h.tick(12000);assert.ok(h.work.pour>0);
  assert.equal(markZone(harness(river,0,0)),undefined);
+ const auto=harness(river,0,1);auto.press();auto.tick(3000);
+ assert.ok(auto.work.pour>0);assert.equal(auto.work.predict,undefined);assert.ok(auto.said.includes('물을 두 배로 주면 흙은 어떻게 될까?'),'autoplay pours without the mark and the prompt moves on');
  const resumed=harness(river,0,1,{work:{pour:.4}});resumed.drags[0].h.onPick();resumed.tick(3000);assert.ok(resumed.work.pour>.4);
 });
