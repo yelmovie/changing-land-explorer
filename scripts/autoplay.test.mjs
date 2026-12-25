@@ -9,16 +9,16 @@ import {setup as river} from '../src/adventure/river.js';
 import {ROCKS,FIELD_POINTS,CITY_SITES,SCHOOL_PATH,OUTSIDE_PATH,routeSignature} from '../src/learning-model.js';
 globalThis.matchMedia=()=>({matches:false});globalThis.fetch=async()=>({ok:false});
 function harness(setup,step,phase,{data={},work={},completed=false}={}){
- const objects=[],drags=[],actions={},events={},cleanups=[],markers=[];let auto,records=0,finishes=0,saves=0,stops=0,time=0;const playback=createPlayback();
- function object(x=0,y=0,list=[]){const t={x,y,list,active:true,visible:true,scale:1};const p=new Proxy(t,{get:(t,k)=>k in t?t[k]:(...a)=>{if(k==='setPosition'){t.x=a[0];t.y=a[1];}if(k==='setVisible')t.visible=a[0];if(k==='setText')t.text=a[0];if(k==='setAlpha')t.alpha=a[0];if(k==='setScale')t.scale=a[0];if(k==='add')t.list.push(a[0]);if(k==='destroy')t.active=false;return p;}});objects.push(p);return p;}
+ const objects=[],drags=[],actions={},events={},cleanups=[],markers=[],said=[];let auto,records=0,finishes=0,saves=0,stops=0,time=0;const playback=createPlayback();
+ function object(x=0,y=0,list=[]){const t={x,y,list,active:true,visible:true,scale:1};const p=new Proxy(t,{get:(t,k)=>k in t?t[k]:(...a)=>{if(k==='setPosition'){t.x=a[0];t.y=a[1];}if(k==='setVisible')t.visible=a[0];if(k==='setText')t.text=a[0];if(k==='setAlpha')t.alpha=a[0];if(k==='setScale')t.scale=a[0];if(k==='add')t.list.push(a[0]);if(k==='destroy')t.active=false;if(k==='on')(t.handlers??={})[a[0]]=a[1];return p;}});objects.push(p);return p;}
  const add=new Proxy({container:(x=0,y=0,list=[])=>object(x,y,list)},{get:(t,k)=>k in t?t[k]:(...a)=>object(a[0],a[1])});
  const scene={add,make:add,textures:{exists:()=>true,get:()=>({getSourceImage:()=>({width:500,height:500})})},sys:{isActive:()=>true},input:{on:(e,f)=>(events[e]??=[]).push(f),off(){}},children:{list:objects,bringToTop(){}},tweens:{add(){}},time:{now:0}};
  function stop(){playback.stop();}
- const api={step,phase,data,work,completed,admin:false,image:(k,x,y)=>{const o=object(x,y);o.asset=k;return o;},hero:(x,y)=>object(x,y),text:(t,x,y)=>{const o=object(x,y);o.text=t;return o;},panel:object,card:(t,x,y)=>object(x,y,[object()]),paper:object,target:object,task(){},say(){},counter(){},spark(){},sound(){},save(){saves++;},record(item){records++;data.evidence[item.id]=item;},finish(){finishes++;stop();},actions(list){for(const k of Object.keys(actions))delete actions[k];for(const a of list)actions[a.id]=a.onClick;},drag:(o,h)=>drags.push({o,h}),listenCleanup:f=>cleanups.push(f),setToolHandler(){},marker:(x,y,n,click)=>{markers.push({x,y,n,click});return()=>{};},range:()=>({value:0}),autoplay:c=>{auto=c;playback.configure({...c,stop(){stops++;c.stop?.();}});},stopAutoplay:stop};
+ const api={step,phase,data,work,completed,admin:false,image:(k,x,y)=>{const o=object(x,y);o.asset=k;return o;},hero:(x,y)=>object(x,y),text:(t,x,y)=>{const o=object(x,y);o.text=t;return o;},panel:object,card:(t,x,y)=>object(x,y,[object()]),paper:object,target:object,task(...a){said.push(a[0]);},say(t){said.push(t);},counter(){},spark(){},sound(){},save(){saves++;},record(item){records++;data.evidence[item.id]=item;},finish(){finishes++;stop();},actions(list){for(const k of Object.keys(actions))delete actions[k];for(const a of list)actions[a.id]=a.onClick;},drag:(o,h)=>drags.push({o,h}),listenCleanup:f=>cleanups.push(f),setToolHandler(){},marker:(x,y,n,click)=>{markers.push({x,y,n,click});return()=>{};},range:()=>({value:0}),autoplay:c=>{auto=c;playback.configure({...c,stop(){stops++;c.stop?.();}});},stopAutoplay:stop};
  const hooks=setup(scene,api)||{};
  const tick=(ms=16000)=>{for(let n=0;n<ms;n+=20){time+=20;scene.time.now=time;playback.update(20,(clock,delta)=>hooks.update?.(clock,delta));}};
  const press=()=>{if(playback.playing)stop();else playback.start();};
- return {data,work,api,hooks,objects,drags,actions,markers,events,press,stop,tick,get auto(){return auto;},get playing(){return playback.playing;},counts:()=>({records,finishes,saves,stops}),snapshot:()=>JSON.stringify({data,work}),destroy:()=>{stop();hooks.destroy?.();cleanups.forEach(f=>f());}};
+ return {data,work,api,hooks,objects,drags,actions,markers,events,said,press,stop,tick,get auto(){return auto;},get playing(){return playback.playing;},counts:()=>({records,finishes,saves,stops}),snapshot:()=>JSON.stringify({data,work}),destroy:()=>{stop();hooks.destroy?.();cleanups.forEach(f=>f());}};
 }
 
 const STAGES={river,volcano,rocks,city,safety};
@@ -47,7 +47,8 @@ test('pausing red-water injection freezes unfinished flow, and scene pause does 
 });
 test('manual syringe endpoint snaps 97 percent to completion, keeps 90 percent unfinished and replays without duplicate saves',()=>{
  for(const method of ['onMove','onDrop']){
-  const h=harness(volcano,0,1),{o,h:handle}=h.drags[0];
+  // A mark is already on the model; the mark itself is tested below.
+  const h=harness(volcano,0,1,{work:{predict:{x:700,y:480}}}),{o,h:handle}=h.drags[0];
   handle[method](o,957,185+.9*145);h.tick(6000);
   assert.equal(h.work.push,.9,method+' must preserve an unfinished stroke');
   assert.equal(h.work.flow,.9);assert.equal(h.counts().finishes,0);
@@ -150,7 +151,9 @@ test('completed river field starts a replay on the first press without new evide
 });
 
 test('red-water animation reuses scene objects instead of rebuilding the apparatus every frame',()=>{
- const h=harness(volcano,0,1),count=h.objects.length;h.press();h.tick(10000);assert.equal(h.objects.length,count);
+ // Finishing adds the ringed real spot and its label once (7번 고도화 4); replaying frames adds nothing more.
+ const h=harness(volcano,0,1),count=h.objects.length;h.press();h.tick(10000);assert.equal(h.objects.length,count+2);
+ h.press();h.tick(10000);assert.equal(h.objects.length,count+2);
 });
 test('reduced-motion mode keeps observation controls functional without travel tweens',()=>{
  globalThis.matchMedia=()=>({matches:true});
@@ -170,4 +173,28 @@ test('2× city tour leaves its answer cards unselected',()=>{
  assert.equal(h.playing,false);assert.deepEqual(h.work.seen,{before:true,after:true});
  assert.deepEqual(h.work.pairs,[]);assert.equal(h.counts().finishes,0);assert.equal(h.counts().records,0);
  h.destroy();
+});
+// 7번 고도화 4: the run waits for a mark on the picture; a mark anywhere lets it go on, and the real spot is ringed after.
+const markZone=h=>h.objects.find(o=>o.handlers?.pointerup);
+test('volcano model run waits for a mark on the model, then flows whatever the mark',()=>{
+ const h=harness(volcano,0,1),handle=h.drags.find(d=>d.h.onMove).h;
+ assert.ok(h.said.includes('붉은 물은 어디로 흐를까?'));
+ assert.equal(handle.onDrop(null,957,330),false);assert.equal(h.work.push,0);
+ markZone(h).handlers.pointerup({worldX:420,worldY:300});assert.deepEqual(h.work.predict,{x:420,y:300});
+ assert.equal(handle.onDrop(null,957,330),true);assert.ok(h.work.push>0);
+ markZone(h).handlers.pointerup({worldX:700,worldY:480});assert.deepEqual(h.work.predict,{x:420,y:300},'the mark stays once the run started');
+ h.tick(10000);h.destroy();
+});
+test('completed model run shows the learner mark with the ringed pool',()=>{
+ const h=harness(volcano,0,1,{completed:true,work:{push:1,flow:1,predict:{x:420,y:300}}});
+ assert.ok(h.objects.some(o=>o.text==='붉은 물이 모인 곳'));assert.ok(h.objects.some(o=>o.text==='내 표시'));
+});
+test('river run with more water waits for a mark; the first run and old started runs do not',()=>{
+ const h=harness(river,0,1),can=h.drags[0].h;
+ can.onPick();assert.equal(h.playing,false);assert.match(h.said.at(-1),/쌓일 곳을 그림에서 눌러/);
+ assert.equal(can.onDrop(null,400,250),false);
+ markZone(h).handlers.pointerup({worldX:900,worldY:450});assert.equal(h.said.at(-1),'물을 두 배로 주면 흙은 어떻게 될까?');
+ can.onPick();h.tick(12000);assert.ok(h.work.pour>0);
+ assert.equal(markZone(harness(river,0,0)),undefined);
+ const resumed=harness(river,0,1,{work:{pour:.4}});resumed.drags[0].h.onPick();resumed.tick(3000);assert.ok(resumed.work.pour>.4);
 });

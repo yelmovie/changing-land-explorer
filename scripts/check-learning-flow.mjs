@@ -179,12 +179,14 @@ try{
  assert.equal(await page.locator('#instruction').evaluate(e=>e===document.activeElement),true);
  assert.equal(await page.locator('[data-phase="2"]').count(),0);
  await page.reload();await settle();await page.waitForSelector('#activity[data-phase="1"]');
+ // More water: the mark on the hill comes first (7번 고도화 4) and is saved with the run.
+ await tap(900,450);assert.ok((await page.evaluate(()=>localStorage.getItem('moving-geovalley-v3'))).includes('"predict":{"x":900'));
  await page.locator('#observation-auto').click();await page.waitForSelector('#next.ready',{timeout:15000});await next();
  const timeline=page.getByRole('slider',{name:'실험 시간'});await timeline.press('Home');await timeline.press('End');
  await riverMarks();
  await concept();await settle();
  await fieldPoints('upper');await next();await fieldPoints('lower');await next();await riverLinks();await doneStage(0);
- await enter(1);await assemble();await next();await stroke({x:957,y:185},{x:957,y:340});await page.waitForSelector('#next.ready',{timeout:15000});await next();await trace();await concept();await settle();
+ await enter(1);await assemble();await next();await tap(700,480);await stroke({x:957,y:185},{x:957,y:340});await page.waitForSelector('#next.ready',{timeout:15000});await next();await trace();await concept();await settle();
  await volcanoOutputs();await next();await volcanoLinks();await next();await volcanoLinks();await doneStage(1);
  await enter(2);await rub();await next();await rockInspect();await next();await rockInspect();await concept();await settle();
  await sortRocks();await next();await classifyRock(245);await next();await classifyRock(955);await doneStage(2);

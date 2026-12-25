@@ -22,6 +22,8 @@ function recoverWork(work){
     work[key]=repairList(work[key],v=>typeof v==='string'&&(!allowed||allowed.includes(v)));
   }
   for(const [key,max] of Object.entries(workIntegers))if(work[key]!==undefined)work[key]=repairList(work[key],v=>Number.isInteger(v)&&v>=0&&v<=max);
+  // A prediction mark (7번 고도화 4) is a point on the 1200×640 scene; anything else is dropped, never guessed.
+  if(work.predict!==undefined&&!(object(work.predict)&&Number.isFinite(work.predict.x)&&Number.isFinite(work.predict.y)))delete work.predict;
   if(work.dust!==undefined){
     const dust=[0,1].map(i=>repairList(work.dust?.[i],v=>Number.isInteger(v)&&v>=0&&v<16));
     if(!Array.isArray(work.dust)||work.dust.length!==2||dust.some((cells,i)=>cells!==work.dust[i]))work.dust=dust;

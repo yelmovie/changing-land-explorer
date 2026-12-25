@@ -6,12 +6,12 @@ const curriculum='https://www.moe.go.kr/boardCnts/viewRenew.do?boardID=141&board
 export const LEARNING_GUIDE=[
  {id:'river',title:'물길 관측소',standard:'4과11-01',source:curriculum,
   activities:[
-   {goal:'물의 양만 바꿔 흙의 변화를 비교해요.',action:'물 흘리기·물의 양 바꿔 비교·깎인 곳과 쌓인 곳 누르기',evidence:'두 조건의 실험과 침식·운반·퇴적 표시'},
+   {goal:'물의 양만 바꿔 흙의 변화를 비교해요.',action:'물 흘리기·물을 늘리기 전 쌓일 곳 표시·깎인 곳과 쌓인 곳 누르기',evidence:'두 조건의 실험과 침식·운반·퇴적 표시'},
    {goal:'관찰한 흔적을 상류·하류의 특징과 연결해요.',action:'강의 네 곳 확대·관찰 카드 연결',evidence:'물길·바위·모래 기록과 퇴적 연결'}
   ],transfer:'기록탑에서는 깎임·옮김·쌓임 세 장면을 다시 봐요. 운동장 빗물 자국처럼 새 물길에 적용하는 것은 수업에서 이어 가요.',caution:'빠른 물은 언제나 침식, 느린 물은 언제나 퇴적이라는 절대 규칙으로 일반화하지 않아요.'},
  {id:'volcano',title:'화산 연구소',standard:'4과11-02',source:'https://www.usgs.gov/publications/volcanic-gas',
   activities:[
-   {goal:'화산 모형에서 분출구와 흘러가는 길을 관찰해요.',action:'모형 조립·주사기 밀기·흐름 추적',evidence:'조립한 모형과 붉은 물의 출구·경사면 기록'},
+   {goal:'화산 모형에서 분출구와 흘러가는 길을 관찰해요.',action:'모형 조립·붉은 물이 갈 곳 먼저 표시·주사기 밀기·흐름 추적',evidence:'조립한 모형과 붉은 물의 출구·경사면 기록'},
    {goal:'실제 화산의 분출물과 모형의 한계를 비교해요.',action:'분출물 탐사·공통점과 차이 연결',evidence:'네 분출물 및 같은 점·다른 점의 비교'}
   ],transfer:'붉은 물이 보여 주는 것과 보여 주지 못하는 것을 말로 설명해요.',caution:'붉은 물은 실제 용암의 온도와 화산 분출의 원인을 재현하지 않아요.'},
  {id:'rocks',title:'암석 공방',standard:'4과11-03',source:'https://www.nps.gov/subjects/geology/igneous.htm',

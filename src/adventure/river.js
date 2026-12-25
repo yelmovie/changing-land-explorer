@@ -1,3 +1,4 @@
+import {prediction} from './prediction.js';
 import {observationTour} from './observation-tour.js';
 import {FIELD_POINTS, RIVER_MARKS} from '../learning-model.js';
 import {riverScene,drawShapes,drawCanvasShapes} from '../observation-scenes.js';
@@ -115,7 +116,13 @@ function experiment(scene,api) {
   let pouring=null,replayTime=null;
   w.pour=clamp(w.pour||0); w.sweeps??=[];
   let finished=api.completed===true&&w.pour>=.999;
-  api.task(water===1?'물을 흘려 흙의 변화를 살펴보자':'물을 두 배로 주면 흙은 어떻게 될까?','물뿌리개를 눌러 물을 주고, 다시 눌러 멈춰 봐.');
+  const pourTask=()=>api.task(water===1?'물을 흘려 흙의 변화를 살펴보자':'물을 두 배로 주면 흙은 어떻게 될까?','물뿌리개를 눌러 물을 주고, 다시 눌러 멈춰 봐.');
+  // More water: the learner first marks where the soil will pile up most; the real pile is ringed after the run.
+  const guess=water===2?prediction(scene,api,{work:w,zone:{x:150,y:236,w:900,h:342},actual:{x:941,y:444,r:92,label:'실제로 쌓인 곳'},open:()=>!finished&&w.pour===0,onMark:pourTask}):null;
+  const MARK=['물을 더 많이 부으면 언덕이 어떻게 될까?','흙이 가장 많이 쌓일 곳을 그림에서 눌러 표시해 줘. 표시하면 물을 줄 수 있어.'];
+  // Only a press or drag on the can waits for the mark; keyboard and the helper's autoplay go on as before.
+  const needMark=()=>!!guess&&!finished&&w.pour===0&&!guess.marked();
+  if(needMark())api.task(...MARK);else pourTask();
   conditions(scene,api,water);
   const zone=scene.add.graphics().fillStyle(0xa8edf4,.24).fillRoundedRect(250,145+POUR_OFFSET,300,94,25).lineStyle(5,0x1e747d,1);
   zone.strokeRoundedRect(250,145+POUR_OFFSET,300,94,25);
@@ -166,15 +173,15 @@ function experiment(scene,api) {
     });
   }
   api.drag(can,{
-    onPick:toggleCan,
-    onStart(){api.stopAutoplay();start('drag');},
+    onPick(){if(needMark()){api.say(MARK[1]);return;}toggleCan();},
+    onStart(){api.stopAutoplay();if(!needMark())start('drag');},
     onMove(obj,x,y){
-      if(!inZone(x,y))return;
+      if(!inZone(x,y)||needMark())return;
       pourAt();zone.setVisible(false);waterLabel.setVisible(false);
       const band=Math.min(2,Math.floor((x-250)/100));
       if(!finished&&!w.sweeps.includes(band)){w.sweeps.push(band);api.save();}
     },
-    onDrop(obj,x,y){stop();check();return inZone(x,y);}
+    onDrop(obj,x,y){if(needMark()){api.say(MARK[1]);return false;}stop();check();return inZone(x,y);}
   });
   api.autoplay({
     label:'언덕에 물 흘리기',interval:1200,allowWhenComplete:true,ready:()=>true,
@@ -188,10 +195,12 @@ function experiment(scene,api) {
     d.runs=d.runs.filter(r=>r.water!==water);
     d.runs.push({water,complete:true,version:1,inputModes:[...(w.inputModes||[])]});
     api.record({id:'river-run-'+water,kind:'river',label:water===1?'물 적게 실험':'물 많이 실험',point:{x:.82,y:.72},time:1,water,text:'같은 흙과 같은 언덕에서 '+(water===1?'적은 양':'두 배의 양')+'의 물을 흘려 깎임·이동·쌓임을 관찰했어.'});api.save();
+    guess?.reveal();
     api.finish(water===1?'첫 실험을 기록했어. 같은 언덕에서 물의 양을 바꿔 보자.':'물을 많이 흘리니 흙이 더 많이 깎이고 옮겨졌어.',{water});
   }
   draw();
   if(w.pour>=.999)check();
+  if(finished)guess?.reveal();
   return {update(time,delta){
     drops.clear();
     if(!pouring||!inZone(can.x,can.y))return;

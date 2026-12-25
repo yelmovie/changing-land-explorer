@@ -102,3 +102,8 @@ test('unavailable backup space or an earlier distinct original blocks destructiv
  storage.setItem(RECOVERY_KEY,raw);
  assert.equal(preserveRecoveryOriginal(storage,raw,repaired),'preserved');
 });
+test('a saved prediction mark survives as a point and a broken one is dropped (7번 고도화 4)',()=>{
+ const data={adventure:{version:1,chapters:{0:{phase:1,tasks:{},work:{0:{predict:{x:700,y:480}},1:{predict:{x:'a',y:2}},2:{predict:[1,2]}}}}}};
+ const work=chapterState(data,0).work;
+ assert.deepEqual(work[0].predict,{x:700,y:480});assert.equal(work[1].predict,undefined);assert.equal(work[2].predict,undefined);
+});

@@ -17,7 +17,7 @@ function experiment({prediction=true,completed=false,phase=0,marks}={}){
       return()=>proxy;
     }});return proxy;
   };
-  const scene={add:{graphics:()=>object(),circle:(x,y)=>object(x,y),container:(x,y)=>object(x,y),image:(x,y)=>object(x,y)},textures:{exists:()=>false},load:{once(){},off(){},image(){},start(){},isLoading:()=>false},sys:{isActive:()=>true}};
+  const scene={add:{graphics:()=>object(),circle:(x,y)=>object(x,y),container:(x,y)=>object(x,y),image:(x,y)=>object(x,y),zone:(x,y)=>object(x,y)},textures:{exists:()=>false},load:{once(){},off(){},image(){},start(){},isLoading:()=>false},sys:{isActive:()=>true}};
   const data={evidence:{},runs:[],...(prediction?{prediction:{x:.75,y:.65}}:{})},work={pour:completed?1:0,sweeps:[],...(marks?{marks}:{})};
   const api={step:0,phase,data,work,completed,
     image:(_key,x,y)=>object(x,y),hero:(...args)=>{heroes.push(args);return object();},text:(text,x,y)=>{texts.push(text);return object(x,y);},

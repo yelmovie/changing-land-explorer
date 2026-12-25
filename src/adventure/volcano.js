@@ -2,6 +2,7 @@ import {escapeHTML} from '../ui.js';
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const near=(x,y,p,r=75)=>Math.hypot(x-p.x,y-p.y)<r;
 import {observationTour} from './observation-tour.js';
+import {prediction} from './prediction.js';
 import {eruptionMotion,stageArt} from '../volcano-motion.js';
 import {hasModel,openModel3D} from '../rock3d.js';
 import {MODEL_MOUTH as MOUTH,MODEL_FLOW as FLOW,modelScene,paintScene,drawShapes,modelEvidence} from '../observation-scenes.js';
@@ -121,7 +122,13 @@ function inject(scene,api){
   const d=api.data,w=api.work;w.push=clamp(w.push||0);w.flow=clamp(w.flow||0);
   let finished=!!api.completed,active=false,replay=null,flowClock=0;
   const art=model(scene,api),stem=scene.add.graphics();
-  api.task('주사기 손잡이를 천천히 아래로 밀어 봐','주사기 손잡이를 밀면 붉은 물이 관을 따라 올라가.');
+  const pushTask=()=>api.task('주사기 손잡이를 천천히 아래로 밀어 봐','주사기 손잡이를 밀면 붉은 물이 관을 따라 올라가.');
+  // The learner first marks where the red water will go; the pool it really reaches is ringed after the run.
+  const end=FLOW.at(-1),guess=prediction(scene,api,{work:w,zone:{x:280,y:200,w:600,h:360},actual:{x:end.x,y:end.y,r:70,label:'붉은 물이 모인 곳'},open:()=>!finished&&w.push===0,onMark:pushTask});
+  const MARK=['붉은 물은 어디로 흐를까?','붉은 물이 흘러가 모일 곳을 모형에서 눌러 표시해 줘. 표시하면 주사기를 밀 수 있어.'];
+  // Only the drag on the handle waits for the mark; the slider and the helper's autoplay go on as before.
+  const needMark=()=>!finished&&w.push===0&&!guess.marked();
+  if(needMark())api.task(...MARK);else pushTask();
   // Flat fallback until the painted push knob loads; the arrow stays as the drag cue.
   const cap=scene.add.graphics().fillStyle(0x284f44,.22).fillRoundedRect(-49,-15,102,38,16)
     .fillStyle(0x3a8975).fillRoundedRect(-52,-22,104,35,15).lineStyle(2,0x245b50,.9).strokeRoundedRect(-52,-22,104,35,15)
@@ -155,16 +162,16 @@ function inject(scene,api){
     draw();
   }
   const stop=()=>{active=false;};
-  api.drag(handle,{onMove(obj,x,y){push((y-185)/145);},onDrop(obj,x,y){push((y-185)/145);return true;}});
+  api.drag(handle,{onMove(obj,x,y){if(!needMark())push((y-185)/145);},onDrop(obj,x,y){if(needMark()){api.say(MARK[1]);return false;}push((y-185)/145);return true;}});
   api.autoplay({label:'붉은 물 분출 관찰',interval:650,allowWhenComplete:true,ready:()=>true,stop,
     advance(){push(finished&&(!replay||replay.flow>=1)?.16:view().push+.16);}
   });
   function finish(){
     if(finished)return;
-    finished=true;active=false;w.flow=1;w.push=1;d.injected=1;d.modelTime=1;api.save();draw();
+    finished=true;active=false;w.flow=1;w.push=1;d.injected=1;d.modelTime=1;api.save();draw();guess.reveal();
     api.finish('붉은 물이 꼭대기 구멍으로 나와 경사면을 따라 흘렀어.');
   }
-  draw();
+  draw();if(finished)guess.reveal();
   api.range('주사기 손잡이 밀기',Math.round(w.push*100),0,100,value=>{api.stopAutoplay();push(Number(value)/100);});
   if(!finished&&w.push>=.98&&w.flow>=.98)api.actions([{id:'model-run-saved',label:'분출 관찰 확인',onClick:finish,primary:true}]);
   return {update(time,delta){
