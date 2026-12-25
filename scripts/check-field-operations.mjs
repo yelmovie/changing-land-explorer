@@ -132,6 +132,8 @@ try{
      const center=await marker.boundingBox();
      if(touch)await marker.tap();else await marker.click();
      await marker.and(page.locator('[aria-pressed="true"]')).waitFor();
+     // A tap leaves every button's 2px press nudge (button:active) on for a moment; compare once it has let go.
+     await marker.evaluate(e=>new Promise(done=>{const t=()=>getComputedStyle(e).transform==='none'?done():requestAnimationFrame(t);t();}));
      assert.deepEqual(await marker.boundingBox(),center);
      assert.equal(await page.locator('.river-clue[aria-pressed="true"]').count(),n+1);
      if(action==='observe:deposit')assert.equal(await page.locator('[data-operation="test"]').isDisabled(),true);
