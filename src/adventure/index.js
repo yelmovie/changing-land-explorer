@@ -8,6 +8,7 @@ import {setup as rocks} from './rocks.js';
 import {setup as city} from './city.js';
 import {setup as safety} from './safety.js';
 import {HINTS,recordHint} from './hints.js';
+import {hintLevel} from '../hint-level.js';
 import {createGame,destroyGame} from '../phaser-lifecycle.js';
 import {backgroundForAsset,STAGE_BACKGROUNDS,STAGE_ASSETS,SHARED_STAGE_ASSETS} from '../stage-art.js';
 import {STAGES} from '../model.js';
@@ -51,6 +52,7 @@ export function mount(ctx) {
   let restarting=false,focusInstruction=false,autoplayNext=false;
   let sceneCleanups=[];
   let hintIndex=0,initialHint='';
+  let misses=0,quietTimer=0,autoShown=0,autoCue='',said=0;
   ctx.root.innerHTML='<div class="phaser-stage" id="phaser-stage"></div><div class="stage-loader" role="status">리버가 탐험 도구를 꺼내고 있어요…</div><div id="quest-meter" role="status"></div>';
   const next=$('#next');
   const narration=$('.river-narrator>div',page);
@@ -195,6 +197,24 @@ export function mount(ctx) {
     });
   }
   $('#river-hint').onclick=showHint;
+  // Auto hint (2026-12-25, from 4·8번): the tools menu stays hidden. After 15 s without a press, or two misses in a row,
+  // River says hint 1 in the speech bubble; 「더 알려줘」 in that bubble opens the next one. Nothing is laid over the scene.
+  const more=document.createElement('button');more.type='button';more.id='hint-more-inline';more.className='secondary hint-more-inline';more.textContent='더 알려줘';more.hidden=true;
+  $('#speech').after(more);
+  function autoHint(level){
+    if(closed||phaseDone||!level||document.hidden||document.querySelector('dialog[open]'))return;
+    const cues=HINTS[ctx.s.id]?.[ctx.step]?.[chapter.phase];if(!cues?.length||level<=autoShown||autoShown>=cues.length)return;
+    autoShown=Math.min(level,cues.length);hintIndex=autoShown-1;
+    recordHint(chapter.work[chapter.phase]??={},ctx.s.id,ctx.step,chapter.phase,hintIndex);ctx.save();
+    autoCue=cues[hintIndex];ctx.sound('hint',{force:true});ctx.say(autoCue);more.hidden=autoShown>=cues.length;
+  }
+  more.onclick=()=>autoHint(autoShown+1);
+  // Any other line in the bubble ends the hint, and its 「더 알려줘」 with it.
+  const speechWatch=new MutationObserver(()=>{if($('#speech').textContent.trim()!==autoCue)more.hidden=true;});
+  speechWatch.observe($('#speech'),{childList:true,characterData:true,subtree:true});
+  const armQuiet=()=>{clearTimeout(quietTimer);quietTimer=setTimeout(()=>{if(voiceBusy()||playback.playing){armQuiet();return;}autoHint(hintLevel({quietSeconds:15}));},15000);};
+  const miss=()=>{misses++;autoHint(hintLevel({misses}));};
+  page.addEventListener('pointerdown',armQuiet,true);document.addEventListener('keydown',armQuiet,true);
   const tool=TOOLS[ctx.s.id],toolButton=$('#earned-tool');
   if(tool&&(ctx.state.completed.includes(tool.stage)||ctx.admin)){
     toolButton.hidden=false;
@@ -223,7 +243,7 @@ export function mount(ctx) {
     create(){
       if(closed)return;
       activeScene=this;restarting=false;hooks=null;toolHandler=null;zoomed=false;sceneCleanups=[];
-      hintIndex=0;initialHint='';
+      hintIndex=0;initialHint='';misses=0;autoShown=0;autoCue='';more.hidden=true;armQuiet();
       ctx.controls.innerHTML='';$('#quest-meter').textContent='';
       $('.stage-loader',ctx.root)?.remove();
       updateCompletion();
@@ -261,7 +281,7 @@ export function mount(ctx) {
         if(!moved&&selected&&pressed!==selected){
           const at=scene.cameras.main.getWorldPoint(p.x,p.y);
           const object=selected,config=draggables.get(object),home={x:object.x,y:object.y};clearSelection();
-          if(config&&object.active){scene.tweens.killTweensOf(object);object.setPosition(at.x,at.y);config.onMove?.(object,at.x,at.y,at);const accepted=(config.onTap||config.onDrop)?.(object,object.x,object.y,at)===true;if(!accepted&&object.active)object.setPosition(home.x,home.y);ctx.sound(accepted?'place':'retry');}
+          if(config&&object.active){scene.tweens.killTweensOf(object);object.setPosition(at.x,at.y);config.onMove?.(object,at.x,at.y,at);const before=said,accepted=(config.onTap||config.onDrop)?.(object,object.x,object.y,at)===true;if(!accepted&&object.active)object.setPosition(home.x,home.y);if(accepted)misses=0;else if(said!==before)miss();ctx.sound(accepted?'place':'retry');}
         }else if(!moved&&pressed){
           const action=draggables.get(pressed)?.onPick;
           if(action){clearSelection();action();}else select(pressed);
@@ -277,15 +297,15 @@ export function mount(ctx) {
         stopAutoplay:stopAuto,
         autoplay(config){auto=config;playback.configure(config);paintAuto();},
         task(title,hint){ctx.instruction(title);ctx.say(initialHint?hint:ACTION_CUES[ctx.s.id][ctx.step][phase]);initialHint=hint;},
-        say(text,success=false){ctx.say(text);if(success)ctx.chime();},
+        say(text,success=false){said++;ctx.say(text);if(success)ctx.chime();},
         counter(done,total,label){
           const key=label+' '+Math.min(done,total)+' / '+total;
           if(key===meterText)return;
           meterText=key;
           meter.textContent=key;
         },
-        record(item){capture(ctx,{...item,phase,operationHelp:!!work.operationHelp,observationHint:!!work.observationHint,hintLevel:work.hintLevel||0,answerHint:!!work.answerHint}); next.disabled=!phaseDone;},
-        sound:ctx.sound,
+        record(item){misses=0;capture(ctx,{...item,phase,operationHelp:!!work.operationHelp,observationHint:!!work.observationHint,hintLevel:work.hintLevel||0,answerHint:!!work.answerHint}); next.disabled=!phaseDone;},
+        sound:(name,...rest)=>{if(name==='retry')miss();return ctx.sound(name,...rest);},
         select(object){if(object?.active&&object.input?.enabled&&draggables.has(object)&&!document.querySelector('dialog[open]')){pressed=null;select(object);}},
         deselect:clearSelection,
         finish(summary,details={}){
@@ -434,9 +454,10 @@ export function mount(ctx) {
           object.on('drag',(pointer,x,y)=>{object.setPosition(x,y);onMove?.(object,x,y,worldPoint(pointer));});
           object.on('dragend',pointer=>{
             if(!dragging)return;dragging=false;
-            let accepted=false;
+            let accepted=false;const before=said;
             try{accepted=onDrop?.(object,object.x,object.y,worldPoint(pointer))===true;}finally{object.setDepth(depth);}
-            if(accepted)ctx.sound('place');
+            // A drop the scene answered with a correction counts as a miss for the auto hint.
+            if(accepted){ctx.sound('place');misses=0;}else if(said!==before)miss();
             if(!accepted&&object.active)scene.tweens.add({targets:object,x:home.x,y:home.y,duration:reduced?0:180,ease:'Sine.easeOut'});
           });
           return object;
@@ -550,5 +571,5 @@ export function mount(ctx) {
       callbacks:{postBoot(game){game.canvas.setAttribute('aria-label',`${ctx.s.place} · 손으로 도구를 움직이는 탐구 장면`);game.canvas.setAttribute('role','img');}}
     });
   });
-  return()=>{closed=true;cancelAdvance();stopAuto();auto=null;document.removeEventListener('pointerdown',manual,true);document.removeEventListener('keydown',manual,true);document.removeEventListener('input',manual,true);document.removeEventListener('pointerdown',closeTools,true);document.removeEventListener('keydown',closeTools,true);observer.disconnect();headingObserver.disconnect();footerObserver.disconnect();dockObserver.disconnect();cancelAnimationFrame(fitFrame);resizeObserver.disconnect();document.removeEventListener('visibilitychange',syncPause);destroyGame(game);ctx.save();};
+  return()=>{closed=true;cancelAdvance();stopAuto();auto=null;clearTimeout(quietTimer);speechWatch.disconnect();more.remove();page.removeEventListener('pointerdown',armQuiet,true);document.removeEventListener('keydown',armQuiet,true);document.removeEventListener('pointerdown',manual,true);document.removeEventListener('keydown',manual,true);document.removeEventListener('input',manual,true);document.removeEventListener('pointerdown',closeTools,true);document.removeEventListener('keydown',closeTools,true);observer.disconnect();headingObserver.disconnect();footerObserver.disconnect();dockObserver.disconnect();cancelAnimationFrame(fitFrame);resizeObserver.disconnect();document.removeEventListener('visibilitychange',syncPause);destroyGame(game);ctx.save();};
 }

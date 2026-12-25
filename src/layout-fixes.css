@@ -196,3 +196,5 @@
  #app.atlas:not(.welcome) .atlas-page .atlas-footer #map-speech:not(:empty){max-height:90px}
  #app.atlas:not(.welcome) .atlas-page .atlas-footer:has(#preview-nav) #map-speech:not(:empty){bottom:calc(var(--map-cta-h) + 68px)}
 }
+/* Auto hint (2026-12-25): 「더 알려줘」 sits in River's speech bubble only while a hint is showing. */
+#app.adventure .hint-more-inline{display:block;margin:6px 0 0;min-height:44px;padding:6px 14px;font-size:18px}
