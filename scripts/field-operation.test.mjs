@@ -1,8 +1,20 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {OPERATIONS,freshOperation,operationState,operate} from '../src/field-operation-model.js';import {fresh,sanitize} from '../src/model.js';
-const paths={river:['observe:erosion','observe:transport','observe:deposit','bridge:checked','test','cross'],volcano:['sign:high','flow'],city:['close','inside','notice'],safety:['cover','hold','stopped','assembly']};
+const paths={river:['observe:erosion','observe:transport','observe:deposit','bridge:checked','test','cross'],volcano:['sign:high','flow'],city:['close','inside','notice'],safety:['spot:desk','shake','hold','stopped','assembly']};
 for(const id of Object.keys(OPERATIONS))test(id+' applies observation to a complete field operation and preserves completed state',()=>{let s=freshOperation();for(const a of paths[id])s=operate(id,s,a).state;assert.equal(s.done,true);assert.equal(s.step,OPERATIONS[id].steps);assert.equal(operate(id,s,'wrong').state.done,true);});
 test('wrong bridge testing retains observations and allows repair without resetting progress',()=>{let s=freshOperation();for(const a of paths.river.slice(0,3))s=operate('river',s,a).state;s=operate('river',s,'bridge:bank').state;const r=operate('river',s,'test');assert.equal(r.ok,false);assert.equal(r.state.step,1);assert.equal(r.state.attempts,1);s=operate('river',r.state,'bridge:checked').state;assert.equal(operate('river',s,'test').state.step,2);});
-test('earthquake move cannot bypass protection',()=>{const r=operate('safety',freshOperation(),'assembly');assert.equal(r.ok,false);assert.equal(r.state.step,0);});
+test('earthquake move cannot bypass protection',()=>{const r=operate('safety',freshOperation(),'assembly');assert.notEqual(r.ok,true);assert.equal(r.state.step,0);});
+test('safety shake: every spot shakes and says why; River moves on; a saved step 1~3 still finishes',()=>{
+ let r=operate('safety',freshOperation(),'shake');assert.equal(r.ok,false);assert.equal(r.state.step,0);
+ for(const site of ['shelf','window']){
+  r=operate('safety',operate('safety',r.state,'spot:'+site).state,'shake');
+  assert.equal(r.ok,false);assert.equal(r.state.step,0);assert.equal(r.state.choice,null);assert.match(r.message,/모의|물러섰어/);
+ }
+ r=operate('safety',operate('safety',r.state,'spot:desk').state,'shake');assert.equal(r.ok,true);assert.equal(r.state.step,1);assert.equal(r.state.attempts,3);
+ r=operate('safety',r.state,'let-go');assert.equal(r.ok,false);assert.equal(r.state.step,1);
+ for(const step of [1,2,3]){let s={...freshOperation(),step};for(const a of ['hold','stopped','assembly'].slice(step-1))s=operate('safety',s,a).state;assert.equal(s.done,true);}
+ assert.equal(operationState({...freshOperation(),choice:'desk'},'safety').choice,'desk');
+ assert.equal(operationState({...freshOperation(),choice:'high'},'safety').choice,null);
+});
 test('legacy records stay completed; new operation progress and resume survive sanitize',()=>{let s=fresh();s.completed=['river'];s.drafts.river={step:1,passed:[],data:{fieldOperation:{...freshOperation(),step:1}}};s.location={type:'operation',arg:{index:0}};s=sanitize(s);assert.deepEqual(s.completed,['river']);assert.equal(s.location.type,'operation');assert.equal(s.drafts.river.data.fieldOperation.step,1);});
 test('corrupt progress is bounded for each operation',()=>{assert.equal(operationState({version:1,step:99},'river').step,2);assert.deepEqual(operationState(null),freshOperation());});
 

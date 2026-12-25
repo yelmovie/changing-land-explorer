@@ -1057,12 +1057,6 @@ export const guideRecordings={
     "voice": "elevenlabs-hun",
     "duration": 3.84
   },
-  "guide-opgoal-004": {
-    "file": "el/guide-opgoal-004.mp3",
-    "text": "흔들릴 때 몸을 보호하고, 멈춘 뒤 안내를 따라 이동해 줘.",
-    "voice": "elevenlabs-hun",
-    "duration": 5.04
-  },
   "guide-place-001": {
     "file": "el/guide-place-001.mp3",
     "text": "강 건너 조사 지점까지 리버를 안내해 줘. 먼저 물이 흙을 깎고 옮기고 쌓는 모습을 실험하면, 현장 모형에서 다리 위치를 시험할 수 있어.",
@@ -1285,35 +1279,11 @@ export const guideRecordings={
     "voice": "elevenlabs-hun",
     "duration": 7.92
   },
-  "guide-op-022": {
-    "file": "el/guide-op-022.mp3",
-    "text": "튼튼한 책상 아래에서 몸을 보호해.",
-    "voice": "elevenlabs-hun",
-    "duration": 2.87
-  },
-  "guide-op-023": {
-    "file": "el/guide-op-023.mp3",
-    "text": "책상 다리를 잡고 흔들림이 멈추기를 기다려.",
-    "voice": "elevenlabs-hun",
-    "duration": 3.6
-  },
   "guide-op-024": {
     "file": "el/guide-op-024.mp3",
     "text": "흔들림이 멈췄어. 선생님 안내에 따라 이동하자.",
     "voice": "elevenlabs-hun",
     "duration": 4.23
-  },
-  "guide-op-025": {
-    "file": "el/guide-op-025.mp3",
-    "text": "계단을 이용해 넓은 집합 장소에 도착했어.",
-    "voice": "elevenlabs-hun",
-    "duration": 3.6
-  },
-  "guide-op-026": {
-    "file": "el/guide-op-026.mp3",
-    "text": "순서를 다시 살펴봐. 흔들리는 동안 뛰어나가지 않고 먼저 몸을 보호해. 엘리베이터는 이용하지 않아.",
-    "voice": "elevenlabs-hun",
-    "duration": 7.92
   },
   "guide-op-027": {
     "file": "el/guide-op-027.mp3",
@@ -2730,5 +2700,83 @@ export const guideRecordings={
     "text": "분화구에서 넘친 용암이 바로 옆 표지판 길을 덮었어. 용암이 흐른 곳과 비교해 다른 자리에 세워 봐.",
     "voice": "elevenlabs-hun",
     "duration": 7.13
+  },
+  "guide-speech-231": {
+    "file": "el/guide-speech-231.mp3",
+    "text": "흔들릴 때 어디가 가장 안전할까? 리버를 한 곳에 놓고 흔들어 봐.",
+    "voice": "elevenlabs-hun",
+    "duration": 5.36
+  },
+  "guide-speech-232": {
+    "file": "el/guide-speech-232.mp3",
+    "text": "리버를 놓았어. 흔들어 보기를 눌러 무슨 일이 생기는지 살펴봐.",
+    "voice": "elevenlabs-hun",
+    "duration": 5.04
+  },
+  "guide-speech-233": {
+    "file": "el/guide-speech-233.mp3",
+    "text": "모의 흔들림이야. 리버 주변을 잘 살펴봐.",
+    "voice": "elevenlabs-hun",
+    "duration": 3.76
+  },
+  "guide-speech-234": {
+    "file": "el/guide-speech-234.mp3",
+    "text": "떨어진 물건을 책상이 막아 줬어. 책상 아래가 가장 안전해.",
+    "voice": "elevenlabs-hun",
+    "duration": 4.96
+  },
+  "guide-speech-235": {
+    "file": "el/guide-speech-235.mp3",
+    "text": "책장에서 책이 쏟아졌어. 리버가 놀라 물러섰어. 다른 자리에 놓고 다시 흔들어 봐.",
+    "voice": "elevenlabs-hun",
+    "duration": 6.64
+  },
+  "guide-speech-236": {
+    "file": "el/guide-speech-236.mp3",
+    "text": "창문 유리가 깨져 떨어졌어. 리버가 놀라 물러섰어. 다른 자리에 놓고 다시 흔들어 봐.",
+    "voice": "elevenlabs-hun",
+    "duration": 6.87
+  },
+  "guide-speech-237": {
+    "file": "el/guide-speech-237.mp3",
+    "text": "리버를 동그라미 자리에 먼저 놓아 줘.",
+    "voice": "elevenlabs-hun",
+    "duration": 3.11
+  },
+  "guide-speech-238": {
+    "file": "el/guide-speech-238.mp3",
+    "text": "흔들리는 동안 손을 떼지 말고 기다려.",
+    "voice": "elevenlabs-hun",
+    "duration": 3.19
+  },
+  "guide-speech-239": {
+    "file": "el/guide-speech-239.mp3",
+    "text": "흔들림이 멈출 때까지 책상 다리를 꼭 잡았어.",
+    "voice": "elevenlabs-hun",
+    "duration": 3.84
+  },
+  "guide-speech-240": {
+    "file": "el/guide-speech-240.mp3",
+    "text": "흔들림이 멈추기 전에 손을 뗐어. 다시 눌러 멈출 때까지 꼭 잡아 줘.",
+    "voice": "elevenlabs-hun",
+    "duration": 5.75
+  },
+  "guide-speech-241": {
+    "file": "el/guide-speech-241.mp3",
+    "text": "흔들린 뒤에는 엘리베이터가 멈출 수 있어. 선생님 안내에 따라 계단으로 가.",
+    "voice": "elevenlabs-hun",
+    "duration": 5.85
+  },
+  "guide-speech-242": {
+    "file": "el/guide-speech-242.mp3",
+    "text": "담장과 건물은 무너질 수 있어. 멀리 떨어진 넓은 곳으로 가.",
+    "voice": "elevenlabs-hun",
+    "duration": 4.81
+  },
+  "guide-speech-243": {
+    "file": "el/guide-speech-243.mp3",
+    "text": "건물과 담장에서 떨어진 넓은 곳에 모였어.",
+    "voice": "elevenlabs-hun",
+    "duration": 3.45
   }
 };

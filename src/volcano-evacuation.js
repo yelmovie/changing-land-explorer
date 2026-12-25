@@ -35,8 +35,8 @@ export function evacuationScene(choice,phase,tested,flowControl){
   +'<div class="bridge-tools">'+(!locked&&!choice?grip():'')+flowControl+'<span id="evac-instructions" class="bridge-sr">표지판을 고르고 동그라미 자리를 눌러요. 화살표로 자리를 고르고 엔터로 세울 수도 있어요.</span><span class="bridge-sr" data-evac-status role="status"></span></div>';
 }
 
-/** Press the sign then a spot, drag it onto a spot, or arrows + Enter on the sign. */
-export function bindSignPlacement(board,{place,miss}){
+/** Press the sign then a spot, drag it onto a spot, or arrows + Enter on the sign. The safety shake scene passes River's art and words. */
+export function bindSignPlacement(board,{place,miss,art=SIGN_ART,selecting='동그라미 자리를 눌러 표지판을 세워 봐.'}){
  const map=board.querySelector('.evac-map'),handle=board.querySelector('.evac-grip');
  if(!map||!handle)return;
  const photo=map.querySelector('.bridge-photo'),svg=photo.querySelector('svg'),status=board.querySelector('[data-evac-status]');
@@ -53,7 +53,7 @@ export function bindSignPlacement(board,{place,miss}){
   selected=value;map.toggleAttribute('data-bridge-selecting',value);handle.setAttribute('aria-pressed',String(value));
   buttons.forEach(button=>{button.hidden=!value;});
   if(!value)highlight(-1);
-  status.textContent=value?'동그라미 자리를 눌러 표지판을 세워 봐.':'';
+  status.textContent=value?selecting:'';
  }
  function nearest(x,y){
   const matrix=svg.getScreenCTM();
@@ -74,7 +74,7 @@ export function bindSignPlacement(board,{place,miss}){
   if(!gesture.moved&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<8)return;
   if(!gesture.moved){
    gesture.moved=true;setSelected(true);board.dataset.bridgeDragging='';
-   ghost=new Image();ghost.src=SIGN_ART;ghost.alt='';ghost.className='bridge-drag-image evac-drag-image';board.append(ghost);
+   ghost=new Image();ghost.src=art;ghost.alt='';ghost.className='bridge-drag-image evac-drag-image';board.append(ghost);
   }
   const origin=board.getBoundingClientRect();
   ghost.style.transform=`translate(${e.clientX-origin.left}px,${e.clientY-origin.top}px) translate(-50%,-50%)`;

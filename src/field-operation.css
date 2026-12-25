@@ -197,7 +197,7 @@
 .evac-grip.bridge-tray img {max-height:44px}
 .evac-grip.bridge-tray span {font-size:18px}
 /* Lava button before a sign stands: a quieter, locked colour; a press still says to set the sign first. */
-#app .operation-scene[data-operation=volcano] .operation-center button:is(:disabled,[aria-disabled=true]) {background:#6a7a71;border-color:#c9d3cc;color:#f4f6ef;box-shadow:none;cursor:default}
+#app .operation-scene:is([data-operation=volcano],[data-operation=safety]) .operation-center button:is(:disabled,[aria-disabled=true]) {background:#6a7a71;border-color:#c9d3cc;color:#f4f6ef;box-shadow:none;cursor:default}
 .evac-drag-image {width:clamp(64px,10vw,110px)}
 #operation-board[data-bridge-dragging] :is(.evac-sign,.evac-grip.bridge-tray img) {opacity:.2}
 @media(prefers-reduced-motion:reduce){
@@ -246,3 +246,22 @@
 .crossing-chip.is-seen::before {content:'✓ '}
 @media(max-height:440px) {.crossing-chip{font-size:13px;padding:3px 9px}.crossing-tools{gap:8px}}
 @media(prefers-reduced-motion:reduce){.crossing-hint,.crossing-zoom,.crossing-marker circle,.crossing-goal ellipse,.crossing-goal image,.crossing-river.is-arrived::before{animation:none}.crossing-callout{transition:none}}
+/* Safety shake (2026-12-25): River in one classroom spot, then a mock shake. A wrong spot: River jumps back, then things land there. */
+.shake-name {position:absolute;z-index:1;translate:-50% 0;padding:2px 10px;border-radius:999px;background:#fffbeeeb;color:#234d3f;font-size:18px;font-weight:800;white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px #102a2440}
+.shake-map[data-shake-phase=running] .bridge-photo {animation:shake-room .16s linear 9}
+@keyframes shake-room {0%,100%{transform:none}25%{transform:translate(-5px,2px) rotate(-.4deg)}75%{transform:translate(5px,-2px) rotate(.4deg)}}
+.shake-river {filter:drop-shadow(0 4px 4px #182c2b80)}
+.shake-river[data-shake-river=back] {animation:shake-back .3s ease-out both}
+@keyframes shake-back {from{transform:translate(var(--dx),var(--dy))}}
+.shake-fall {filter:drop-shadow(0 3px 3px #182c2b70);animation:shake-fall .35s .3s cubic-bezier(.4,0,1,1) both}
+.shake-map[data-shake-phase=held] .shake-fall {animation-delay:0s}
+@keyframes shake-fall {from{transform:translateY(-150px);opacity:0}30%{opacity:1}}
+#operation-board[data-bridge-dragging] :is(.shake-river,.shake-map .evac-grip.bridge-tray img) {opacity:.2}
+.operation-safety-shelter.is-shaking {animation:shake-room .16s linear infinite}
+.shake-hold {position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.shake-hold::after {content:"";position:absolute;left:0;bottom:0;height:6px;width:100%;background:#ffd36b;transform:scaleX(0);transform-origin:left}
+.shake-hold[aria-pressed=true]::after {animation:hold-fill var(--hold-ms,2600ms) linear both}
+@keyframes hold-fill {to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.shake-map[data-shake-phase=running] .bridge-photo,.operation-safety-shelter.is-shaking,.shake-river,.shake-fall{animation:none}
+ /* No fill animation here, so a held press shows the whole bar. */
+ .shake-hold[aria-pressed=true]::after{transform:none}}

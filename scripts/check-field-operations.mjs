@@ -11,7 +11,7 @@ const operations={
  river:['observe:erosion','observe:transport','observe:deposit','bridge:bank','test','bridge:sand','test','bridge:checked','test','cross'],
  volcano:['sign:low','flow','sign:crater','flow','sign:high','flow'],
  city:['open','close','inside','notice'],
- safety:['run','cover','hold','stopped','assembly']
+ safety:['spot:shelf','shake','spot:window','shake','spot:desk','shake','let-go','hold','lift','stopped','wall','assembly']
 };
 const results=[],errors=[],httpErrors=[];
 const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -105,6 +105,51 @@ try{
      await inspect(page,`${width}x${height}-${id}-${n}`);
      if(success)await page.locator('.operation-win').waitFor();
      continue;
+    }
+    // Safety (2026-12-25): River goes in by drag, by press-then-spot and by keyboard; every spot shakes and shows what happens.
+    if(id==='safety'&&action.startsWith('spot:')){
+     const site=action.slice(5);
+     assert.equal(await page.locator('[data-evac-drop]').count(),3);
+     if(site==='shelf')await bridgeDrag(page,site,touch,'data-evac-drop');
+     else if(site==='window'){
+      await page.locator('.evac-grip').tap();const target=page.locator('[data-evac-place="window"]');
+      await target.waitFor();await inspect(page,`${width}x${height}-safety-river-selected`);await target.tap();
+     }else{const grip=page.locator('.evac-grip');await grip.focus();for(const key of ['ArrowRight','ArrowRight','ArrowRight','Enter'])await grip.press(key);}
+     assert.equal(await page.locator('.shake-map').getAttribute('data-shake-choice'),site);
+     assert.equal(await page.locator('[data-operation="shake"]').getAttribute('aria-disabled'),'false');
+     await inspect(page,`${width}x${height}-${id}-${n}`);continue;
+    }
+    if(id==='safety'&&action==='shake'){
+     const success=actions[n-1]==='spot:desk',shake=page.locator('[data-operation="shake"]');
+     await shake.click();
+     await page.locator(`.shake-map[data-shake-phase="${success?'held':'blocked'}"]`).waitFor();
+     assert.equal(await page.locator('.shake-fall').count(),1);
+     if(!success){
+      // River jumped back before anything came down, and stays there to be picked up again.
+      assert.equal(await page.locator('.shake-river[data-shake-river="back"]').count(),1);
+      assert.equal(await page.locator('.shake-map .evac-on-map').count(),1);
+      assert.equal(await shake.getAttribute('aria-disabled'),'true');
+      await shake.click({force:true});assert.equal(await page.locator('#operation-message').textContent(),'리버를 동그라미 자리에 먼저 놓아 줘.');
+     }
+     await inspect(page,`${width}x${height}-${id}-${n}`);
+     if(success)await page.locator('.shake-hold').waitFor();
+     continue;
+    }
+    // Holding the leg: a short touch or click lets go too early; Space held to the end finishes.
+    if(id==='safety'&&(action==='let-go'||action==='hold')){
+     const hold=page.locator('.shake-hold');
+     if(action==='let-go'){
+      const box=await hold.boundingBox(),at={x:Math.round(box.x+box.width/2),y:Math.round(box.y+box.height/2)};
+      if(touch)await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[at]});else{await page.mouse.move(at.x,at.y);await page.mouse.down();}
+      await page.locator('.operation-safety-shelter.is-shaking').waitFor();await page.waitForTimeout(500);
+      if(touch)await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});else await page.mouse.up();
+      await page.locator('#operation-message',{hasText:'손을 뗐어'}).waitFor();
+      assert.equal(await page.locator('.operation-safety-shelter.is-shaking').count(),0);
+     }else{
+      await hold.focus();await page.keyboard.down('Space');await page.waitForTimeout(2900);await page.keyboard.up('Space');
+      await page.locator('[data-operation="stopped"]').waitFor();
+     }
+     await inspect(page,`${width}x${height}-${id}-${n}`);continue;
     }
     if(id==='river'&&action.startsWith('bridge:')){
      const site=action.slice(7);

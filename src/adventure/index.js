@@ -143,7 +143,8 @@ export function mount(ctx) {
     const read=String(summary||'').length*45+($('#river-status').hidden?0:$('#river-status').textContent.length*110);
     const wait=Math.min(6500,Math.max(2200,1600+read));
     next.style.setProperty('--advance-ms',wait+'ms');next.classList.add('auto-advance');
-    ctx.root.insertAdjacentHTML('beforeend','<div class="phase-stamp" aria-hidden="true"><span>발견!</span></div>');
+    // River keeps its same/changed card at the top right, so the stamp lands on the left there.
+    ctx.root.insertAdjacentHTML('beforeend',`<div class="phase-stamp${ctx.s.id==='river'?' is-left':''}" aria-hidden="true"><span>발견!</span></div>`);
     const tick=()=>{
       advanceTimer=0;
       if(closed||restarting||activeScene!==scene||chapter.phase!==phase||!phaseDone){cancelAdvance();return;}

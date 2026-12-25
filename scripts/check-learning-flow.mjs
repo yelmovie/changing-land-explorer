@@ -88,10 +88,15 @@ async function concept(){await page.waitForSelector('.concept-dialog',{timeout:2
 async function doneStage(index){
  await concept();
  if(index!==2)await page.waitForSelector('#operation-board');
- const actions=[['observe:erosion','observe:transport','observe:deposit','bridge:checked','test','cross'],['sign:high','flow'],[],['close','inside','notice'],['cover','hold','stopped','assembly']][index];
+ const actions=[['observe:erosion','observe:transport','observe:deposit','bridge:checked','test','cross'],['sign:high','flow'],[],['close','inside','notice'],['spot:desk','shake','hold','stopped','assembly']][index];
  for(const action of actions){
   if(action.startsWith('bridge:'))await bridgeDrag(page,action.slice(7));
-  else if(action.startsWith('sign:'))await bridgeDrag(page,action.slice(5),undefined,'data-evac-drop');
+  else if(/^(sign|spot):/.test(action))await bridgeDrag(page,action.slice(5),undefined,'data-evac-drop');
+  else if(action==='hold'){
+   // The leg is held for the whole mock shake (Space held down, like a finger on the button).
+   const hold=page.locator('.shake-hold');await hold.waitFor({timeout:8000});await hold.focus();
+   await page.keyboard.down('Space');await page.waitForTimeout(2900);await page.keyboard.up('Space');
+  }
   else if(action==='cross'){
    // River walks over the held bridge stop by stop until the flag is reached.
    await page.locator('.crossing-river').waitFor();

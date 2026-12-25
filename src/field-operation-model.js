@@ -3,10 +3,11 @@ export const OPERATIONS={
  river:{title:'물길을 읽고 조사 다리 놓기',goal:'물의 흔적을 조사하고, 점검된 양쪽 받침에 다리를 놓아 리버를 보내 줘.',background:'river-canyon-v2',steps:3},
  volcano:{title:'대피 표지판 세우고 용암 흘려 보기',goal:'마을 사람들이 안전하게 피할 길은 어디일까? 그 길에 표지판을 세워 봐.',background:'volcano-caldera-v2',steps:1},
  city:{title:'화산재 안내소 운영하기',goal:'관측 소식을 보고 주민에게 필요한 대응을 배치해 줘.',background:'city-message-square-v2',steps:3},
- safety:{title:'몸을 보호하고 넓은 곳으로',goal:'흔들릴 때 몸을 보호하고, 멈춘 뒤 안내를 따라 이동해 줘.',background:'safety-evacuation-garden-v2',steps:4}
+ safety:{title:'몸을 보호하고 넓은 곳으로',goal:'흔들릴 때 어디가 가장 안전할까? 리버를 한 곳에 놓고 흔들어 봐.',background:'safety-evacuation-garden-v2',steps:4}
 };
 export function freshOperation(){return {version:1,step:0,observed:[],choice:null,position:[0,1],attempts:0,done:false};}
-const BRIDGE_CHOICES=['bank','checked','sand'],SIGN_CHOICES=['low','high','crater'];
+export const NO_SPOT='리버를 동그라미 자리에 먼저 놓아 줘.';
+const BRIDGE_CHOICES=['bank','checked','sand'],SIGN_CHOICES=['low','high','crater'],SHAKE_CHOICES=['window','shelf','desk'];
 export function operationState(raw,id){
  const initial=freshOperation();
  if(!raw||raw.version!==1)return initial;
@@ -20,7 +21,7 @@ export function operationState(raw,id){
   ...initial,
   step:Number.isFinite(step)?Math.max(0,Math.min(steps-1,Math.floor(step))):0,
   observed:[...new Set(observed)],
-  choice:(id==='river'?BRIDGE_CHOICES:id==='volcano'?SIGN_CHOICES:[]).includes(raw.choice)?raw.choice:null,
+  choice:(id==='river'?BRIDGE_CHOICES:id==='volcano'?SIGN_CHOICES:id==='safety'?SHAKE_CHOICES:[]).includes(raw.choice)?raw.choice:null,
   position,
   attempts:Number.isFinite(attempts)?Math.max(0,Math.min(999,Math.floor(attempts))):0,
   done:raw.done===true
@@ -68,7 +69,26 @@ export function operate(id,raw,action){
   const good=['close','inside','notice'][s.step];if(action===good)return pass(['창문을 닫아 실내로 들어오는 화산재를 줄였어.','야외 활동을 멈추고 실내에서 안내를 기다려.','관측 정보와 행동 요령을 주민에게 전달했어.'][s.step]);return fail('관측 소식은 화산재가 날린다는 거야. 창문을 열거나 야외로 나가기보다 공식 안내에 맞는 대응을 골라봐.');
  }
  if(id==='safety'){
-  const good=['cover','hold','stopped','assembly'][s.step];if(action===good)return pass(['튼튼한 책상 아래에서 몸을 보호해.','책상 다리를 잡고 흔들림이 멈추기를 기다려.','흔들림이 멈췄어. 선생님 안내에 따라 이동하자.','계단을 이용해 넓은 집합 장소에 도착했어.'][s.step]);return fail('순서를 다시 살펴봐. 흔들리는 동안 뛰어나가지 않고 먼저 몸을 보호해. 엘리베이터는 이용하지 않아.');
+  // Step 0 (2026-12-25): place River, then run a mock shake; a wrong spot still shakes and shows why. Steps 1~3 keep
+  // their old actions (hold, stopped, assembly), so a saved step 1~3 picks up where it was.
+  if(s.step===0){
+   if(action.startsWith('spot:')){
+    const site=action.slice(5);
+    if(!SHAKE_CHOICES.includes(site))return {state:s,changed:false,message:NO_SPOT};
+    s.choice=site;return {state:s,changed:true,message:'리버를 놓았어. 흔들어 보기를 눌러 무슨 일이 생기는지 살펴봐.'};
+   }
+   if(action==='shake'){
+    if(!SHAKE_CHOICES.includes(s.choice))return fail(NO_SPOT);
+    if(s.choice==='desk')return pass('떨어진 물건을 책상이 막아 줬어. 책상 아래가 가장 안전해.');
+    const reason=s.choice==='shelf'?'책장에서 책이 쏟아졌어.':'창문 유리가 깨져 떨어졌어.';
+    s.choice=null;
+    return fail(reason+' 리버가 놀라 물러섰어. 다른 자리에 놓고 다시 흔들어 봐.');
+   }
+   return {state:s,changed:false,message:'리버를 한 곳에 놓고 흔들어 봐.'};
+  }
+  const good=['cover','hold','stopped','assembly'][s.step];
+  if(action===good)return pass(['','흔들림이 멈출 때까지 책상 다리를 꼭 잡았어.','흔들림이 멈췄어. 선생님 안내에 따라 이동하자.','건물과 담장에서 떨어진 넓은 곳에 모였어.'][s.step]);
+  return fail(['','흔들림이 멈추기 전에 손을 뗐어. 다시 눌러 멈출 때까지 꼭 잡아 줘.','흔들린 뒤에는 엘리베이터가 멈출 수 있어. 선생님 안내에 따라 계단으로 가.','담장과 건물은 무너질 수 있어. 멀리 떨어진 넓은 곳으로 가.'][s.step]);
  }
  return {state:s,changed:false,message:'지금 할 수 있는 조작을 골라 줘.'};
 }
