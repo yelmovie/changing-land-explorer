@@ -12,7 +12,7 @@ async function tapScene({x,y}){const b=await page.locator('#activity canvas').bo
 try{
  await page.goto(process.env.CHECK_URL||'http://localhost:5177');await page.locator('#settings').click();await page.locator('#admin-setting').evaluate(e=>e.click());
  await enter(0,0);await page.locator('#volcano-build-choice').click();await choose(1);assert.equal((await work()).parts.length,0);await choose(0);for(const i of [1,2]){await page.locator('#volcano-build-choice').click();await choose(i);}assert.equal((await work()).parts.length,3);
- await enter(0,1);const slider=page.getByRole('slider',{name:'주사기 손잡이 밀기'});await slider.focus();await slider.press('End');// waitForFunction would take the returned Promise as truthy at once, so poll the saved work from here.
+ await enter(0,1);const slider=page.getByRole('slider',{name:'주사기 손잡이 밀기'});{const r=await slider.boundingBox();await page.touchscreen.tap(r.x+r.width-4,r.y+r.height/2);await page.waitForTimeout(400);assert.equal((await work()).push||0,0,'a tap on the bar before the mark does not push');assert.equal(await slider.inputValue(),'0');}await slider.focus();await slider.press('End');// waitForFunction would take the returned Promise as truthy at once, so poll the saved work from here.
  for(let t=0;t<75&&(await work()).flow!==1;t++)await page.waitForTimeout(200);assert.equal((await work()).flow,1,'the syringe pushes the flow all the way');assert.equal((await work()).push,1);await page.screenshot({path:out+'/syringe.png'});
  await enter(0,2);await tapScene({x:957,y:362});assert.notEqual((await work()).mouth,true);await tapScene(MODEL_MOUTH);
  await tapScene(MODEL_FLOW[2]);assert.equal((await work()).path,0);for(const point of MODEL_FLOW)await tapScene(point);

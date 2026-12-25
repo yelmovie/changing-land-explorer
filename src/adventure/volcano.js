@@ -182,7 +182,13 @@ function inject(scene,api){
     api.finish('붉은 물이 꼭대기 구멍으로 나와 경사면을 따라 흘렀어.');
   }
   draw();if(finished){guess.reveal();watch.setVisible(false);}
-  api.range('주사기 손잡이 밀기',Math.round(w.push*100),0,100,value=>{api.stopAutoplay();push(Number(value)/100);});
+  // A finger or mouse on the bar waits for the mark like the handle; keys and autoplay still push, for kids who cannot mark the picture.
+  let pressed=false,told=false;
+  const slider=api.range('주사기 손잡이 밀기',Math.round(w.push*100),0,100,value=>{
+    if(pressed&&needMark()){slider.value=0;if(!told){told=true;api.say(MARK[1]);}return;}
+    api.stopAutoplay();push(Number(value)/100);
+  });
+  slider.onpointerdown=()=>{pressed=true;told=false;};slider.onkeydown=()=>{pressed=false;};
   if(!finished&&w.push>=.98&&w.flow>=.98)api.actions([{id:'model-run-saved',label:'분출 관찰 확인',onClick:finish,primary:true}]);
   return {update(time,delta){
     if(!active)return;
