@@ -88,9 +88,10 @@ async function concept(){await page.waitForSelector('.concept-dialog',{timeout:2
 async function doneStage(index){
  await concept();
  if(index!==2)await page.waitForSelector('#operation-board');
- const actions=[['observe:erosion','observe:transport','observe:deposit','bridge:checked','test','cross'],['signed','shelter','station'],[],['close','inside','notice'],['cover','hold','stopped','assembly']][index];
+ const actions=[['observe:erosion','observe:transport','observe:deposit','bridge:checked','test','cross'],['sign:high','flow'],[],['close','inside','notice'],['cover','hold','stopped','assembly']][index];
  for(const action of actions){
   if(action.startsWith('bridge:'))await bridgeDrag(page,action.slice(7));
+  else if(action.startsWith('sign:'))await bridgeDrag(page,action.slice(5),undefined,'data-evac-drop');
   else if(action==='cross'){
    // River walks over the held bridge stop by stop until the flag is reached.
    await page.locator('.crossing-river').waitFor();

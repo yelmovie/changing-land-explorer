@@ -9,7 +9,7 @@ await fs.mkdir(out,{recursive:true});
 const sizes=(process.env.CHECK_SIZES||'667x375,915x412,830x515,1024x600,1024x768,1280x800,1920x1080').split(',').map(size=>size.split('x').map(Number));
 const operations={
  river:['observe:erosion','observe:transport','observe:deposit','bridge:bank','test','bridge:sand','test','bridge:checked','test','cross'],
- volcano:['crater','signed','shelter','station'],
+ volcano:['sign:low','flow','sign:crater','flow','sign:high','flow'],
  city:['open','close','inside','notice'],
  safety:['run','cover','hold','stopped','assembly']
 };
@@ -75,6 +75,29 @@ try{
    }
    await inspect(page,`${width}x${height}-${id}-start`);
    for(const [n,action]of actions.entries()){
+    // Volcano (7번 고도화 3): the sign goes by drag, by press-then-spot and by keyboard; every wrong spot still runs the lava.
+    if(id==='volcano'&&action.startsWith('sign:')){
+     const site=action.slice(5);
+     assert.equal(await page.locator('[data-evac-drop]').count(),3);
+     if(site==='low')await bridgeDrag(page,site,touch,'data-evac-drop');
+     else if(site==='crater'){
+      await page.locator('.evac-grip').tap();const target=page.locator('[data-evac-place="crater"]');
+      await target.waitFor();await inspect(page,`${width}x${height}-volcano-sign-selected`);await target.tap();
+     }else{const grip=page.locator('.evac-grip');await grip.focus();await grip.press('ArrowRight');await grip.press('ArrowRight');await grip.press('Enter');}
+     assert.equal(await page.locator('.evac-map').getAttribute('data-evac-choice'),site);
+     assert.equal(await page.locator('[data-operation="flow"]').isDisabled(),false);
+     await inspect(page,`${width}x${height}-${id}-${n}`);continue;
+    }
+    if(id==='volcano'&&action==='flow'){
+     const site=actions[n-1].slice(5),success=site==='high';
+     await page.locator('[data-operation="flow"]').click();
+     await page.locator(`.evac-map[data-evac-phase="${success?'held':'blocked'}"]`).waitFor();
+     assert.equal(await page.locator(`.evac-sign[data-evac-sign="${success?'held':'blocked'}"]`).count(),1);
+     if(!success){assert.equal(await page.locator('.evac-splash').count(),1);assert.equal(await page.locator('[data-operation="flow"]').isDisabled(),true);}
+     await inspect(page,`${width}x${height}-${id}-${n}`);
+     if(success)await page.locator('.operation-win').waitFor();
+     continue;
+    }
     if(id==='river'&&action.startsWith('bridge:')){
      const site=action.slice(7);
      if(site==='bank'){

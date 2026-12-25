@@ -172,6 +172,35 @@
  .bridge-current path,.bridge-model[data-bridge-model=washed] {animation:none}
 }
 
+/* Volcano (2026-12-25): set the evacuation sign on a trail, then let the lava run down the low ground. */
+.evac-trail {fill:none;stroke:#fff8de;stroke-width:5;stroke-linecap:round;stroke-dasharray:10 9;filter:drop-shadow(0 1px 2px #1d2a22)}
+.evac-spot {fill:#ffe8ae4d;stroke:#fff8de;stroke-width:2.5;stroke-dasharray:6 4;vector-effect:non-scaling-stroke;filter:drop-shadow(0 1px 2px #112b29)}
+.evac-spot[data-occupied=true] {opacity:0}
+.bridge-map[data-bridge-selecting] .evac-spot:not([data-occupied=true]) {fill:#ffedb870;stroke-width:3}
+.evac-map .evac-spot.is-target {opacity:1;fill:#bdf4acaa;stroke:#e9ffdc}
+.evac-lava {opacity:0;fill:url(#evac-lava);stroke:none}
+.evac-lava path {fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:100 100;stroke-dashoffset:0}
+.evac-lava-edge {stroke:#5b1d0e;stroke-width:58;opacity:.55}
+.evac-lava-flow {stroke:url(#evac-lava);stroke-width:46}
+.evac-map:is([data-evac-phase=running],[data-evac-phase=held],[data-evac-phase=blocked]) .evac-lava {opacity:1}
+.evac-map[data-evac-phase=running] .evac-lava path {animation:evac-flow 1.8s ease-in both}
+.evac-map[data-evac-phase=running] .evac-lava ellipse {animation:evac-pool .5s ease-out both}
+@keyframes evac-flow {from{stroke-dashoffset:100}}
+@keyframes evac-pool {from{opacity:0}}
+.evac-splash {fill:url(#evac-lava);stroke:#5b1d0e;stroke-width:3;stroke-opacity:.55}
+.evac-sign {filter:drop-shadow(0 4px 4px #182c2b80);transform-box:fill-box;transform-origin:50% 100%}
+.evac-sign[data-evac-sign=blocked] {transform:rotate(-14deg) translate(-4px,6px);filter:grayscale(.7) brightness(.55) drop-shadow(0 4px 4px #182c2b80);animation:evac-tip .45s ease-out}
+.evac-sign[data-evac-sign=held] {filter:drop-shadow(0 0 7px #f3ffd8) drop-shadow(0 4px 4px #182c2b80)}
+.evac-map[data-evac-phase=held][data-evac-tested=high] .evac-trail[data-evac-trail=high] {stroke:#e9ffdc;stroke-dasharray:none;stroke-width:7}
+@keyframes evac-tip {from{transform:none;filter:none}}
+.evac-on-map {position:absolute;min-width:48px;min-height:48px;translate:0 0}
+.evac-grip.bridge-tray img {max-height:44px}
+.evac-drag-image {width:clamp(64px,10vw,110px)}
+#operation-board[data-bridge-dragging] :is(.evac-sign,.evac-grip.bridge-tray img) {opacity:.2}
+@media(prefers-reduced-motion:reduce){
+ .evac-map[data-evac-phase=running] :is(.evac-lava path,.evac-lava ellipse),.evac-sign[data-evac-sign=blocked] {animation:none}
+}
+
 /* Step 3: River walks over the checked bridge on the same river photo. */
 .crossing-view {overflow:hidden;border-radius:16px;pointer-events:auto;box-shadow:0 6px 18px #102a2440}
 .crossing-zoom {position:absolute;inset:0;transform:scale(1.2);transform-origin:100% 0;animation:crossing-zoom-in 1s cubic-bezier(.3,.8,.3,1) both;touch-action:none;cursor:pointer}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {SCIENCE_LEARNING, scienceText} from '../src/science-learning.js';
 import {PHASES} from '../src/adventure/rules.js';
-import {freshOperation, operate} from '../src/field-operation-model.js';
+import {freshOperation, operate, operationState} from '../src/field-operation-model.js';
 
 test('all 30 discoveries have a curriculum-linked, short science focus', () => {
   let count = 0;
@@ -52,17 +52,23 @@ test('handoff labels match the concept then field-operation destination', () => 
   assert.equal(PHASES.volcano[0][1], '붉은 물 흐름');
 });
 
-test('volcano transfer requires distinguishing the model from real ejecta', () => {
+test('volcano field operation: lava reaches a sign in the low gully or at the crater, the ridge-top sign stays', () => {
   let state = freshOperation();
-  state = operate('volcano', state, 'signed').state;
-  state = operate('volcano', state, 'shelter').state;
-  const wrong = operate('volcano', state, 'crater');
-  assert.equal(wrong.state.step, 2);
-  assert.equal(wrong.state.done, false);
-  assert.match(wrong.message, /모형.*실제/);
-  const correct = operate('volcano', wrong.state, 'station');
-  assert.equal(correct.state.done, true);
-  assert.match(correct.message, /용암.*기체.*화산재.*암석 조각/);
+  assert.equal(operate('volcano', state, 'flow').ok, false, 'no sign yet');
+  for (const site of ['low', 'crater']) {
+    state = operate('volcano', state, 'sign:' + site).state;
+    const wrong = operate('volcano', state, 'flow');
+    assert.equal(wrong.ok, false);assert.equal(wrong.state.done, false);assert.equal(wrong.state.choice, null);
+    // The reason names where the lava went and what to compare, never the answer.
+    assert.match(wrong.message, /용암.*덮었어.*견주어/);assert.doesNotMatch(wrong.message, /능선|높은/);
+    state = wrong.state;
+  }
+  state = operate('volcano', state, 'sign:high').state;
+  const right = operate('volcano', state, 'flow');
+  assert.equal(right.state.done, true);assert.match(right.message, /낮은 골짜기/);
+  // Saves from the old three-question round keep their completion; one in progress starts the new round.
+  assert.equal(operationState({ ...freshOperation(), step: 2 }, 'volcano').step, 0);
+  assert.equal(operationState({ ...freshOperation(), step: 3, done: true }, 'volcano').done, true);
 });
 
 test('a bridge test without a placement asks for a choice before judging the evidence', () => {

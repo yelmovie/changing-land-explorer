@@ -1,12 +1,12 @@
 // These are teaching models, not real-world hazard or engineering predictions.
 export const OPERATIONS={
  river:{title:'물길을 읽고 조사 다리 놓기',goal:'물의 흔적을 조사하고, 점검된 양쪽 받침에 다리를 놓아 리버를 보내 줘.',background:'river-canyon-v2',steps:3},
- volcano:{title:'분출물 관찰을 대피와 연결하기',goal:'용암과 화산재의 특징을 떠올려 안전하게 대피하고, 모형과 실제의 차이를 알려 줘.',background:'volcano-caldera-v2',steps:3},
+ volcano:{title:'대피 표지판 세우고 용암 흘려 보기',goal:'용암이 어디로 흐를지 생각해 대피 표지판을 세우고, 용암을 흘려 확인해 줘.',background:'volcano-caldera-v2',steps:1},
  city:{title:'화산재 안내소 운영하기',goal:'관측 소식을 보고 주민에게 필요한 대응을 배치해 줘.',background:'city-message-square-v2',steps:3},
  safety:{title:'몸을 보호하고 넓은 곳으로',goal:'흔들릴 때 몸을 보호하고, 멈춘 뒤 안내를 따라 이동해 줘.',background:'safety-evacuation-garden-v2',steps:4}
 };
 export function freshOperation(){return {version:1,step:0,observed:[],choice:null,position:[0,1],attempts:0,done:false};}
-const BRIDGE_CHOICES=['bank','checked','sand'];
+const BRIDGE_CHOICES=['bank','checked','sand'],SIGN_CHOICES=['low','high','crater'];
 export function operationState(raw,id){
  const initial=freshOperation();
  if(!raw||raw.version!==1)return initial;
@@ -20,7 +20,7 @@ export function operationState(raw,id){
   ...initial,
   step:Number.isFinite(step)?Math.max(0,Math.min(steps-1,Math.floor(step))):0,
   observed:[...new Set(observed)],
-  choice:id==='river'&&BRIDGE_CHOICES.includes(raw.choice)?raw.choice:null,
+  choice:(id==='river'?BRIDGE_CHOICES:id==='volcano'?SIGN_CHOICES:[]).includes(raw.choice)?raw.choice:null,
   position,
   attempts:Number.isFinite(attempts)?Math.max(0,Math.min(999,Math.floor(attempts))):0,
   done:raw.done===true
@@ -49,9 +49,20 @@ export function operate(id,raw,action){
   if(s.step===2)return {state:s,changed:false,message:'리버를 끌어서 다리를 건너게 해 줘.'};
  }
  if(id==='volcano'){
-  const good=['signed','shelter','station'][s.step];
-  if(action===good)return pass(['용암은 땅 위로 나온 뜨거운 물질이야. 안내된 통로를 따라 멀어졌어.','화산재는 날아다니는 작은 고체 알갱이야. 지정된 대피소에서 안내를 확인하자.','모형은 붉은 물의 흐름을 보여 줘. 실제 화산에서는 뜨거운 용암과 기체, 화산재, 암석 조각도 나올 수 있어.'][s.step]);
-  return fail(s.step===2?'모형에서 본 붉은 물과 실제 화산에서 관찰한 분출물을 다시 비교해 봐.':'용암은 뜨겁고, 화산재는 숨을 쉴 때 몸에 해로울 수 있어. 위험 구역에서 멀어지는 공식 안내를 따라가자.');
+  // One round (2026-12-25): set the sign, then run the lava. A wrong spot still runs and says what the lava did.
+  if(action.startsWith('sign:')){
+   const site=action.slice(5);
+   if(!SIGN_CHOICES.includes(site))return {state:s,changed:false,message:'길 위 동그라미 안에 표지판을 세워 줘.'};
+   s.choice=site;return {state:s,changed:true,message:'표지판을 세웠어. 용암을 흘려 길이 어떻게 되는지 확인해 봐.'};
+  }
+  if(action==='flow'){
+   if(!SIGN_CHOICES.includes(s.choice))return fail('길 위 동그라미에 표지판을 먼저 세워 줘.');
+   if(s.choice==='high')return pass('용암은 낮은 골짜기를 따라 흘렀어. 높은 능선 위 표지판 길은 그대로야.');
+   const reason=s.choice==='low'?'용암이 낮은 골짜기를 따라 흘러와 표지판 길을 덮었어.':'분화구에서 넘친 용암이 바로 옆 표지판 길을 덮었어.';
+   s.choice=null;
+   return fail(reason+' 용암이 흐른 곳과 견주어 다른 자리에 세워 봐.');
+  }
+  return {state:s,changed:false,message:'표지판을 세우고 용암을 흘려 봐.'};
  }
  if(id==='city'){
   const good=['close','inside','notice'][s.step];if(action===good)return pass(['창문을 닫아 실내로 들어오는 화산재를 줄였어.','야외 활동을 멈추고 실내에서 안내를 기다려.','관측 정보와 행동 요령을 주민에게 전달했어.'][s.step]);return fail('관측 소식은 화산재가 날린다는 거야. 창문을 열거나 야외로 나가기보다 공식 안내에 맞는 대응을 골라봐.');
