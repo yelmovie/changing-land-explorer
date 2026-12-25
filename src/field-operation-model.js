@@ -7,6 +7,8 @@ export const OPERATIONS={
 };
 export function freshOperation(){return {version:1,step:0,observed:[],choice:null,position:[0,1],attempts:0,done:false};}
 export const NO_SPOT='리버를 동그라미 자리에 먼저 놓아 줘.';
+// What each safety step says when it passes; a resumed save opens with the line of the step before it.
+export const SAFETY_DONE=['떨어진 물건을 책상이 막아 줬어. 책상 아래가 가장 안전해.','흔들림이 멈출 때까지 책상 다리를 꼭 잡았어.','흔들림이 멈췄어. 선생님 안내에 따라 이동하자.','건물과 담장에서 떨어진 넓은 곳에 모였어.'];
 const BRIDGE_CHOICES=['bank','checked','sand'],SIGN_CHOICES=['low','high','crater'],SHAKE_CHOICES=['window','shelf','desk'];
 export function operationState(raw,id){
  const initial=freshOperation();
@@ -79,7 +81,7 @@ export function operate(id,raw,action){
    }
    if(action==='shake'){
     if(!SHAKE_CHOICES.includes(s.choice))return fail(NO_SPOT);
-    if(s.choice==='desk')return pass('떨어진 물건을 책상이 막아 줬어. 책상 아래가 가장 안전해.');
+    if(s.choice==='desk')return pass(SAFETY_DONE[0]);
     const reason=s.choice==='shelf'?'책장에서 책이 쏟아졌어.':'창문 유리가 깨져 떨어졌어.';
     s.choice=null;
     return fail(reason+' 리버가 놀라 물러섰어. 다른 자리에 놓고 다시 흔들어 봐.');
@@ -87,7 +89,7 @@ export function operate(id,raw,action){
    return {state:s,changed:false,message:'리버를 한 곳에 놓고 흔들어 봐.'};
   }
   const good=['cover','hold','stopped','assembly'][s.step];
-  if(action===good)return pass(['','흔들림이 멈출 때까지 책상 다리를 꼭 잡았어.','흔들림이 멈췄어. 선생님 안내에 따라 이동하자.','건물과 담장에서 떨어진 넓은 곳에 모였어.'][s.step]);
+  if(action===good)return pass(SAFETY_DONE[s.step]);
   return fail(['','흔들림이 멈추기 전에 손을 뗐어. 다시 눌러 멈출 때까지 꼭 잡아 줘.','흔들린 뒤에는 엘리베이터가 멈출 수 있어. 선생님 안내에 따라 계단으로 가.','담장과 건물은 무너질 수 있어. 멀리 떨어진 넓은 곳으로 가.'][s.step]);
  }
  return {state:s,changed:false,message:'지금 할 수 있는 조작을 골라 줘.'};

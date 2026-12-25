@@ -1,6 +1,6 @@
 import {scienceText} from './science-learning.js';
 import {$,escapeHTML,icon} from './ui.js';
-import {OPERATIONS,operationState,operate,freshOperation,NO_SPOT} from './field-operation-model.js';
+import {OPERATIONS,operationState,operate,freshOperation,NO_SPOT,SAFETY_DONE} from './field-operation-model.js';
 import {createPlayback} from './adventure/playback.js';
 import {BRIDGE_SITES,bridgeExperiment,bindBridgePlacement,bridgeCrossing,bindBridgeCrossing} from './bridge-experiment.js';
 import {SIGN_SITES,evacuationScene,bindSignPlacement} from './volcano-evacuation.js';
@@ -12,7 +12,7 @@ const RIVER_CLUES=[
  ['deposit','쌓인 모래',81,39]
 ];
 export function mountOperation({id,data,save,shell,sound,isAutoplayEnabled,onComplete,onBack}){
- const spec=OPERATIONS[id];let model=operationState(data.fieldOperation,id),message=spec.goal,closed=false;
+ const spec=OPERATIONS[id];let model=operationState(data.fieldOperation,id),message=id==='safety'&&model.step>0?SAFETY_DONE[model.step-1]:spec.goal,closed=false;
  let bridgePhase=null,bridgeTested=null,bridgeTimer=0,finishTimer=0,crossingCleanup=()=>{},crossTimer=0,clueTimer=0;
  // Place-then-run rounds: the volcano sign and the safety shake (step 0) share one flow and the lava* state.
  let lavaPhase=null,lavaTested=null,lavaTimer=0,holdCleanup=()=>{};
