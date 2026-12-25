@@ -26,7 +26,7 @@ test('legacy answer flags remain intact and unknown cues do not mutate records',
 test('ten learning activities map to standards, evidence and distinct stage actions',()=>{
  assert.deepEqual(LEARNING_GUIDE.map(s=>s.id),STAGES.map(s=>s.id));
  for(const stage of LEARNING_GUIDE){assert.equal(stage.standard,STAGES.find(s=>s.id===stage.id).standard);assert.equal(stage.activities.length,2);assert.match(stage.source,/^https:\/\//);assert.ok(stage.transfer&&stage.caution);for(const a of stage.activities)assert.ok(a.goal&&a.action&&a.evidence);}
- assert.match(learningGuideHTML(),/완료와 보상은 활동을 마쳤다는 뜻/);assert.match(learningGuideHTML(),/같은 표본의 방향/);
+ assert.match(learningGuideHTML(),/완료와 보상은 활동을 마쳤다는 뜻/);assert.match(learningGuideHTML(),/실제 암석 표본/);assert.doesNotMatch(learningGuideHTML(),/되감기|방향을 바꾼|장애물 배치/);
 });
 
 
