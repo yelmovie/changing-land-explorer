@@ -264,7 +264,10 @@ export function mount(ctx) {
       const work=chapter.work[phase]??={};
       const scene=this;
       scene.input.dragDistanceThreshold=8;
-      let selected=null,pressed=null,pressPoint=null,gestureMoved=false;
+      let selected=null,pressed=null,pressPoint=null,gestureMoved=false,held=null;
+      // Tablets (2026-12-26): a palm or the other hand may already rest on the board, so up to three touches are tracked.
+      // A press belongs to the finger that made it; while one finger drags, another finger landing taps, picks and moves nothing.
+      const holding=p=>held!==null&&held!==p.id&&scene.input.manager.pointers.some(q=>q.id===held&&q.isDown);
       const tapRing=scene.add.graphics().setDepth(195);
       const draggables=new Map();
       const meter=$('#quest-meter');
@@ -283,9 +286,9 @@ export function mount(ctx) {
         }
         ctx.say(draggables.get(object)?.selectionHint||'도착할 곳을 눌러 줘. 손가락으로 끌어도 돼.');ctx.sound('pickup');
       };
-      scene.input.on('pointerdown',(p)=>{pressPoint={x:p.x,y:p.y};gestureMoved=false;});
+      scene.input.on('pointerdown',(p)=>{if(holding(p))return;pressPoint={id:p.id,x:p.x,y:p.y};gestureMoved=false;});
       scene.input.on('pointerup',(p)=>{
-        if(document.querySelector('dialog[open]'))return;
+        if(document.querySelector('dialog[open]')||(pressPoint&&p.id!==pressPoint.id))return;
         const moved=gestureMoved||!pressPoint||Math.hypot(p.x-pressPoint.x,p.y-pressPoint.y)>12;
         if(!moved&&selected&&pressed!==selected){
           const at=scene.cameras.main.getWorldPoint(p.x,p.y);
@@ -297,7 +300,7 @@ export function mount(ctx) {
         }
         pressed=null;
       });
-      scene.input.on('pointerupoutside',()=>{pressed=null;clearSelection();});
+      scene.input.on('pointerupoutside',(p)=>{if(pressPoint&&p.id!==pressPoint.id)return;pressed=null;clearSelection();});
       scene.input.on('gameout',()=>{pressed=null;});
       const api={
         stage:ctx.s.id,step:ctx.step,phase,data:ctx.data,work,state:ctx.state,admin:ctx.admin,
@@ -456,12 +459,12 @@ export function mount(ctx) {
             const resizeDragArea=new ResizeObserver(fitDragArea);
             resizeDragArea.observe(scene.game.canvas);fitDragArea();sceneCleanups.push(()=>resizeDragArea.disconnect());
           }
-          object.on('pointerdown',()=>{if(!document.querySelector('dialog[open]'))pressed=object;});
-          object.on('dragstart',()=>{if(document.querySelector('dialog[open]'))return;scene.tweens.killTweensOf(object);dragging=true;home={x:object.x,y:object.y};clearSelection();gestureMoved=true;ctx.sound('pickup');object.setDepth(200);onStart?.(object);});
+          object.on('pointerdown',pointer=>{if(!document.querySelector('dialog[open]')&&!holding(pointer))pressed=object;});
+          object.on('dragstart',pointer=>{if(document.querySelector('dialog[open]')||holding(pointer))return;held=pointer.id;scene.tweens.killTweensOf(object);dragging=true;home={x:object.x,y:object.y};clearSelection();gestureMoved=true;ctx.sound('pickup');object.setDepth(200);onStart?.(object);});
           const worldPoint=pointer=>scene.cameras.main.getWorldPoint(pointer.x,pointer.y);
-          object.on('drag',(pointer,x,y)=>{object.setPosition(x,y);onMove?.(object,x,y,worldPoint(pointer));});
+          object.on('drag',(pointer,x,y)=>{if(!dragging)return;object.setPosition(x,y);onMove?.(object,x,y,worldPoint(pointer));});
           object.on('dragend',pointer=>{
-            if(!dragging)return;dragging=false;
+            if(!dragging)return;dragging=false;held=null;
             let accepted=false;const before=said;
             try{accepted=onDrop?.(object,object.x,object.y,worldPoint(pointer))===true;}finally{object.setDepth(depth);}
             // A drop the scene answered with a correction counts as a miss for the auto hint.
@@ -574,7 +577,7 @@ export function mount(ctx) {
       type:window.Phaser.AUTO,parent:'phaser-stage',width:1200,height:640,
       transparent:true,antialias:true,
       scale:{mode:window.Phaser.Scale.FIT,autoCenter:window.Phaser.Scale.CENTER_BOTH},
-      input:{activePointers:1},
+      input:{activePointers:3},
       audio:{noAudio:true},fps:{target:60,forceSetTimeOut:false},scene:Activity,
       callbacks:{postBoot(game){game.canvas.setAttribute('aria-label',`${ctx.s.place} · 손으로 도구를 움직이는 탐구 장면`);game.canvas.setAttribute('role','img');}}
     });

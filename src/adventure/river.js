@@ -185,7 +185,12 @@ function experiment(scene,api) {
       const band=Math.min(2,Math.floor((x-250)/100));
       if(!finished&&!w.sweeps.includes(band)){w.sweeps.push(band);api.save();}
     },
-    onDrop(obj,x,y){if(needMark()){api.say(MARK[1]);return false;}stop();check();return inZone(x,y);}
+    onDrop(obj,x,y){
+      if(needMark()){api.say(MARK[1]);return false;}
+      // Let go on the watering spot, the water keeps running as after a press; pressing the can stops it (2026-12-26).
+      if(inZone(x,y)&&pouring==='drag'){pouring='tap';pourAt();labelCan();check();return true;}
+      stop();check();return false;
+    }
   });
   api.autoplay({
     label:'언덕에 물 흘리기',interval:1200,allowWhenComplete:true,ready:()=>true,

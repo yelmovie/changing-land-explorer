@@ -302,14 +302,15 @@ export function setup(scene,api){
   function set(value,collect=true){
    const bothSeen=w.seen.before&&w.seen.after;
    display=Math.max(.03,Math.min(.97,value));
-   if(display>.92)lock.look('photo0');else if(display<.08)lock.look('photo1');
+   // A side counts once the handle shows three quarters of one photo, not only at the very end (tablet hands, 2026-12-26).
+   if(display>.75)lock.look('photo0');else if(display<.25)lock.look('photo1');
    if(range){
     range.value=Math.round((1-display)*100);
-    range.setAttribute?.('aria-valuetext',display>.92?labels[0]:display<.08?labels[1]:'두 모습을 비교하는 중');
+    range.setAttribute?.('aria-valuetext',display>.75?labels[0]:display<.25?labels[1]:'두 모습을 비교하는 중');
    }
    if(collect&&!completed&&!bothSeen){
     const before=Number(w.seen.before)+Number(w.seen.after);
-    w.wipe=display;if(display>.92)w.seen.before=true;if(display<.08)w.seen.after=true;
+    w.wipe=display;if(display>.75)w.seen.before=true;if(display<.25)w.seen.after=true;
     if(before!==Number(w.seen.before)+Number(w.seen.after)){
      api.say(w.seen.before&&w.seen.after?'기록 카드를 끌어서 알맞은 사진 아래 빈칸에 놓아 줘.':farm?'막대를 반대쪽 끝으로 움직여 봐.':w.seen.before?'이번에는 이후 사진을 눌러 봐.':'이번에는 분출 당시 사진을 눌러 봐.');
     }

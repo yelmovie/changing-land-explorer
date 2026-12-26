@@ -275,7 +275,10 @@ export async function mountEvacuation3D(scene,bridge){
  const keyup=e=>{held.delete(e.key.toLowerCase());if(e.key===' '&&visible&&spaceTarget(e.target))e.preventDefault();};
  const blur=()=>held.clear();
  window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);window.addEventListener('blur',blur);
- crouchButton.addEventListener('click',()=>crouch());
+ // Answers on the press (2026-12-26): with a finger still on the view, a second finger makes no click. The click a
+ // one-finger tap makes afterwards is skipped; Enter on the focused button (detail 0) still crouches.
+ crouchButton.addEventListener('pointerdown',e=>{if(e.button<=0)crouch();});
+ crouchButton.addEventListener('click',e=>{if(e.detail===0)crouch();});
 
  function steer(){
   if(!held.size){if(keyDriven){keyDriven=false;bridge.halt();}return;}

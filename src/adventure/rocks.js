@@ -61,10 +61,12 @@ export function setup(scene,api){
   function sweep(x,y){if(revealed)return;let changed=false;centers.forEach((cx,n)=>{if(Math.abs(x-cx)<R&&Math.abs(y-CY)<R)covers[n].erase(dab,...local(n,x,y));tiles[n].forEach((t,i)=>{if(!dust[n].includes(i)&&Math.hypot(t.x-x,t.y-y)<72){dust[n].push(i);covers[n].erase(stamp,...local(n,t.x,t.y));api.spark(t.x,t.y);changed=true;}});if(dust[n].length>=16&&covers[n].visible)scene.tweens.add({targets:covers[n],alpha:0,duration:400,onComplete:()=>covers[n].setVisible(false)});});if(changed){api.sound?.('brush');if(!completed)api.save();progress();}}
   api.drag(brush,{onMove:(o,x,y)=>sweep(x+65,y),onDrop:()=>false});
   // Direct rubbing makes the screen itself a tool, while the brush remains usable.
-  let rubbing=false;
-  const touch=p=>{if(!rubbing)return;brush.setPosition(p.x-65,p.y);sweep(p.x,p.y);};
-  const start=p=>{rubbing=centers.some(cx=>Math.abs(p.x-cx)<170&&p.y>110&&p.y<465);touch(p);};
-  const stop=()=>{rubbing=false;};
+  // The finger that starts rubbing keeps the brush; a palm or another finger landing meanwhile does not move it (2026-12-26).
+  let rubbing=null;
+  const rubbingNow=()=>rubbing!==null&&scene.input.manager.pointers.some(q=>q.id===rubbing&&q.isDown);
+  const touch=p=>{if(p.id!==rubbing)return;brush.setPosition(p.x-65,p.y);sweep(p.x,p.y);};
+  const start=p=>{if(rubbingNow())return;rubbing=centers.some(cx=>Math.abs(p.x-cx)<170&&p.y>110&&p.y<465)?p.id:null;touch(p);};
+  const stop=p=>{if(p.id===rubbing)rubbing=null;};
   scene.input.on('pointerdown',start);scene.input.on('pointermove',touch);scene.input.on('pointerup',stop);scene.input.on('pointerupoutside',stop);
   api.listenCleanup(()=>{scene.input.off('pointerdown',start);scene.input.off('pointermove',touch);scene.input.off('pointerup',stop);scene.input.off('pointerupoutside',stop);});
   api.autoplay({label:'표본의 먼지 털기',interval:380,allowWhenComplete:true,ready:()=>true,advance(){
@@ -289,8 +291,9 @@ export function setup(scene,api){
   if(already)specimen.setPosition(bins[r.type].x,bins[r.type].y-9).setDisplaySize(146,98);
   else if(w.classified&&d.rockNames[r.id]===r.type)askReason(r.type);
   else api.drag(specimen,{onDrop(_obj,x,y){
-   const type=Object.keys(bins).find(key=>near(x,y,bins[key].x,bins[key].y,246,165));
-   if(!type){api.say('새 돌을 양쪽 표본함 중 한 곳에 끌어 놓아 줘.');return false;}
+   // The whole record board takes the rock (photo, notes, box); a drop beside both boards is not a wrong answer (2026-12-26).
+   const type=Object.keys(bins).find(key=>near(x,y,bins[key].x,320,288,448));
+   if(!type){api.say('새 돌을 양쪽 표본함 중 한 곳에 끌어 놓아 줘.',false,true);return false;}
    if(!ROCKS.slice(0,2).every(base=>hasRockEvidence(d,base.id))){api.say('앞 활동에서 기준 표본 두 개의 관찰 기록을 먼저 남겨 줘.');return false;}
    if(lock.blocked())return false;
    if(type!==r.type){api.say('새 돌의 전체 색과 알갱이가 어느 기록과 더 가까운지 다시 비교해 봐.');lock.miss('ref-'+type,{x:bins[type].x,y:258,w:276,h:216,ty:82},'빛나는 기준 표본을 한 번 눌러 새 돌과 다시 비교해 봐.','눌러서 다시 비교');return false;}

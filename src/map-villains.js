@@ -192,7 +192,10 @@ export function mountMapVillains({world,page,hand,state,save,reveal,go,getHero,h
   }
   paint(now);
  }
- attack.onclick=()=>strike();
+ // Attack answers on the press (2026-12-26): with a thumb held on a direction button a second finger makes no click.
+ // The click a one-finger tap makes afterwards is skipped; Enter on the focused button (detail 0) still attacks.
+ attack.addEventListener('pointerdown',e=>{if(e.button<=0&&!attack.disabled)strike();});
+ attack.onclick=e=>{if(e.detail===0)strike();};
  const key=e=>{
   const t=e.target;if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||t?.closest?.('input,textarea,select,[contenteditable="true"]'))return;
   const space=e.code==='Space'||e.key===' ';

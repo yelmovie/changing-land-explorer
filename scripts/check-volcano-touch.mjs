@@ -17,6 +17,13 @@ try{
  await enter(0,2);await tapScene({x:957,y:362});assert.notEqual((await work()).mouth,true);await tapScene(MODEL_MOUTH);
  await tapScene(MODEL_FLOW[2]);assert.equal((await work()).path,0);for(const point of MODEL_FLOW)await tapScene(point);
  await page.locator('#next.ready').waitFor();assert.equal((await work()).path,5);assert.equal(await page.locator('dialog,#volcano-trace-choice').count(),0);
+ // 2026-12-26 tablet hands: a palm (or the other hand) resting on the board must not swallow the finger that works.
+ // Raw touches, as a tablet sends them: the palm stays down while the finger taps the mouth and the five dots.
+ {const cdp=await context.newCDPSession(page),box=await page.locator('#activity canvas').boundingBox(),at=({x,y})=>({x:box.x+x*box.width/1200,y:box.y+y*box.height/640}),palm={id:2,...at({x:1170,y:620})};
+  const tap=async point=>{const p={id:1,...at(point)};await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[palm,p]});await page.waitForTimeout(40);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[p]});await page.waitForTimeout(120);};
+  await enter(0,2);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[palm]});await page.waitForTimeout(80);
+  await tap(MODEL_MOUTH);assert.equal((await work()).mouth,true,'the mouth is found while a palm rests on the board');for(const point of MODEL_FLOW)await tap(point);
+  assert.equal((await work()).path,5,'the five dots join while a palm rests on the board');await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(120);assert.equal((await work()).path,5);}
  await enter(1,0);for(let i=0;i<4;i++){await page.locator('#volcano-output-choice').click();await choose(i);}assert.equal((await work()).found.length,4);
  for(const phase of [1,2]){await enter(1,phase);await page.locator('#volcano-compare-choice').click();assert.equal(await page.locator('[data-volcano-choice]').evaluateAll(es=>es.some(e=>/^(모형|실제):/.test(e.textContent))),false);await choose(0);await choose(0);assert.equal((await work()).links.length,0);await page.screenshot({path:out+'/compare-'+phase+'.png'});
   // 2026-12-26: the wrong row locks the cards until the picture above the card's column (실제 화산) is pressed again.

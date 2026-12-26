@@ -259,22 +259,25 @@ function trace(scene,api){
   }
   function check(){if(!finished&&w.mouth&&w.path===FLOW.length&&visual>=1){finished=true;api.finish('꼭대기에서 나온 붉은 물이 네가 이은 길을 따라 쟁반까지 흘렀어.');}}
   const world=p=>scene.cameras.main.getWorldPoint(p.x,p.y);
+  // One finger draws the path; a palm or another finger landing meanwhile neither ends nor bends it (2026-12-26).
+  const drawingNow=()=>drawing&&scene.input.manager.pointers.some(q=>q.id===down?.id&&q.isDown);
   scene.input.on('pointerdown',p=>{
-    if(document.querySelector('dialog[open]'))return;
-    const {x,y}=world(p);down={x,y};
+    if(document.querySelector('dialog[open]')||drawingNow())return;
+    const {x,y}=world(p);down={x,y,id:p.id};
     if(w.mouth){
       const index=closest(FLOW,x,y);
       drawing=index>=0&&(index===w.path-1||index===w.path);
       link(index,true);
     }
   });
-  scene.input.on('pointermove',p=>{if(p.isDown&&drawing){const {x,y}=world(p);link(closest(FLOW,x,y));}});
+  scene.input.on('pointermove',p=>{if(p.isDown&&drawing&&p.id===down?.id){const {x,y}=world(p);link(closest(FLOW,x,y));}});
   scene.input.on('pointerup',p=>{
+    if(down&&p.id!==down.id)return;
     drawing=false;
     if(!w.mouth&&down){const {x,y}=world(p);if(Math.hypot(x-down.x,y-down.y)<25)chooseSource(closest(sources,x,y));}
     down=null;
   });
-  scene.input.on('pointerupoutside',()=>{drawing=false;down=null;});
+  scene.input.on('pointerupoutside',p=>{if(down&&p.id!==down.id)return;drawing=false;down=null;});
   api.drag(scope,{onDrop(_obj,x,y){return chooseSource(closest(sources,x,y));}});
   const canvas=scene.game?.canvas;
   if(canvas){
