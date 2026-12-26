@@ -60,6 +60,21 @@ async function lookAgain(page,label,width,height,touch){
  // While shut the line points at the glow; what happened is said once it is looked at.
  assert.match(await page.locator('#operation-message').textContent(),/^빛나는/);
  if(width>=1024&&height>=768)await page.screenshot({path:`${out}/${label}-locked.png`,animations:'disabled'});
+ // 16번 운영에서 본 틈: while shut, a press where an answer is must not land on the glow (that would open it without looking).
+ // Pressed by screen position, as a finger does: the dimmed sign/River/bridge is not picked up, so its spots never come up under the glow.
+ const underGlow=()=>page.evaluate(()=>[...document.querySelectorAll('.operation-scene :is([data-operation],[data-evac-place],[data-bridge-place],.operation-choice button)')]
+  .filter(e=>!e.hidden&&!e.closest('[data-op-look]')&&e.getClientRects().length)
+  .filter(e=>{const r=e.getBoundingClientRect();return [[.5,.5],[.25,.25],[.75,.25],[.25,.75],[.75,.75]].some(([fx,fy])=>document.elementFromPoint(r.x+r.width*fx,r.y+r.height*fy)?.closest('[data-op-look]'));})
+  .map(e=>e.dataset.operation||e.dataset.evacPlace||e.dataset.bridgePlace||e.textContent.trim()));
+ assert.deepEqual(await underGlow(),[],label+': an answer sits under the glow');
+ const grip=page.locator('.operation-scene :is(.evac-grip,.bridge-grip)').first();
+ if(await grip.count()){
+  const g=await grip.boundingBox(),x=g.x+g.width/2,y=g.y+g.height/2;
+  if(touch)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
+  assert.equal(await page.locator('.operation-scene :is([data-evac-place],[data-bridge-place]):not([hidden])').count(),0,label+': the dimmed piece was picked up while shut');
+  assert.match(await page.locator('#operation-message').textContent(),/^빛나는/);assert.equal(await look.count(),1);
+  assert.deepEqual(await underGlow(),[],label+': an answer sits under the glow after pressing the piece');
+ }
  if(width===1024&&height===768){await look.focus();await look.press('Enter');}else if(touch)await look.tap();else await look.click();
  await look.waitFor({state:'detached'});
  assert.match(await page.locator('#operation-message').textContent(),/^(?!빛나는)\S/);

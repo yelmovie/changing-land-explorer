@@ -41,6 +41,9 @@ export function mountOperation({id,data,save,shell,sound,isAutoplayEnabled,onCom
   return null;
  }
  const lookLine=()=>LOOK[id==='safety'&&model.step>=2?'after':id];
+ // While shut, pressing the dimmed sign/River/bridge says where to look instead of picking it up: its spots would
+ // come up under the glow, and pressing the tried spot again would count as looking (16번 운영에서 본 틈).
+ const pickBlocked=()=>{if(!lock?.locked)return false;act('pick',true);return true;};
  const lookButton=()=>{
   if(!lock?.locked)return '';
   const at=lookAt();
@@ -98,7 +101,7 @@ export function mountOperation({id,data,save,shell,sound,isAutoplayEnabled,onCom
    // Without a sign (or River) the button looks locked but still answers a press with what to do first.
    flowLava.disabled=lavaPhase==='running'||lavaPhase==='held';
    flowLava.setAttribute('aria-disabled',String(!Object.hasOwn(TRIAL.sites,model.choice)));
-   bindSignPlacement(board,{place:site=>act(TRIAL.place+site,true),miss:()=>{
+   bindSignPlacement(board,{place:site=>act(TRIAL.place+site,true),blocked:pickBlocked,miss:()=>{
     message=id==='volcano'?'표지판을 길 위 동그라미 안에 세워 봐.':NO_SPOT;
     $('#operation-message').textContent=message;
    },...id==='safety'&&{art:RIVER_ART,selecting:'동그라미 자리를 눌러 리버를 놓아 봐.'}});
@@ -114,7 +117,7 @@ export function mountOperation({id,data,save,shell,sound,isAutoplayEnabled,onCom
   const testBridge=board.querySelector('[data-operation="test"]');
   if(testBridge){
    testBridge.disabled=!Object.hasOwn(BRIDGE_SITES,model.choice)||bridgePhase==='running'||bridgePhase==='held';
-   bindBridgePlacement(board,{place:site=>act('bridge:'+site,true),miss:()=>{
+   bindBridgePlacement(board,{place:site=>act('bridge:'+site,true),blocked:pickBlocked,miss:()=>{
     message='다리 그림을 강 위의 점선 안에 놓아 봐.';
     $('#operation-message').textContent=message;
    }});

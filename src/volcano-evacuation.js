@@ -36,7 +36,7 @@ export function evacuationScene(choice,phase,tested,flowControl){
 }
 
 /** Press the sign then a spot, drag it onto a spot, or arrows + Enter on the sign. The safety shake scene passes River's art and words. */
-export function bindSignPlacement(board,{place,miss,art=SIGN_ART,selecting='동그라미 자리를 눌러 표지판을 세워 봐.'}){
+export function bindSignPlacement(board,{place,miss,blocked,art=SIGN_ART,selecting='동그라미 자리를 눌러 표지판을 세워 봐.'}){
  const map=board.querySelector('.evac-map'),handle=board.querySelector('.evac-grip');
  if(!map||!handle)return;
  const photo=map.querySelector('.bridge-photo'),svg=photo.querySelector('svg'),status=board.querySelector('[data-evac-status]');
@@ -99,6 +99,8 @@ export function bindSignPlacement(board,{place,miss,art=SIGN_ART,selecting='동�
  });
  handle.addEventListener('click',e=>{
   if(e.detail!==0&&ignoreDragClick){ignoreDragClick=false;return;}
+  // blocked: as in bindBridgePlacement.
+  if(e.detail!==0&&!selected&&blocked?.())return;
   if(e.detail===0&&active>=0){place(spots[active].dataset.evacDrop);return;}
   setSelected(!selected);
  });

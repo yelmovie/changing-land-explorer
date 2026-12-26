@@ -48,7 +48,7 @@ export function bridgeExperiment(choice,phase,tested,testControl){
   +'<div class="bridge-tools">'+(!locked&&!choice?grip(): '')+testControl+'<span id="bridge-instructions" class="bridge-sr">다리를 선택하고 점선 자리를 눌러요. 화살표로 자리를 고르고 엔터로 놓을 수도 있어요.</span><span class="bridge-sr" data-bridge-status role="status"></span></div>';
 }
 
-export function bindBridgePlacement(board,{place,miss}){
+export function bindBridgePlacement(board,{place,miss,blocked}){
  const map=board.querySelector('.bridge-map'),handle=board.querySelector('.bridge-grip');
  if(!map||!handle)return;
  const photo=map.querySelector('.bridge-photo'),svg=photo.querySelector('svg'),preview=svg.querySelector('[data-bridge-preview]');
@@ -136,6 +136,8 @@ export function bindBridgePlacement(board,{place,miss}){
  });
  handle.addEventListener('click',e=>{
   if(e.detail!==0&&ignoreDragClick){ignoreDragClick=false;return;}
+  // blocked: a pointer press does not pick it up while a miss waits to be looked at (the spots would come up under the glow).
+  if(e.detail!==0&&!selected&&blocked?.())return;
   if(e.detail===0&&active>=0){place(targets[active].dataset.bridgeDrop);return;}
   setSelected(!selected);
  });
