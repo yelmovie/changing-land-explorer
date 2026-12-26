@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createPlayback} from '../src/adventure/playback.js';
 import {setup as volcano} from '../src/adventure/volcano.js';
 import {setup as rocks} from '../src/adventure/rocks.js';
@@ -176,6 +177,21 @@ test('river autoplay advances exactly twice as fast as the watering can',()=>{
  can.onPick();auto.stop();const paused=manual.work.pour;manual.tick(1000);assert.equal(manual.work.pour,paused);
  auto.press();auto.tick(3500);assert.equal(auto.work.pour,1);assert.equal(auto.counts().finishes,1);
  manual.destroy();auto.destroy();
+});
+test('a touch taken by the system drops nothing: the can stops, the thing goes home and no spot is marked',()=>{
+ const h=harness(river,0,0),can=h.drags[0].h;h.work.predict??={x:350,y:400};
+ can.onStart();can.onMove(null,350,300);h.tick(500);assert.ok(h.work.pour>0,'the can pours while it is held');
+ can.onCancel();const poured=h.work.pour;h.tick(2000);assert.equal(h.work.pour,poured);h.destroy();
+ // The shared drag handler lives inside the Phaser scene, so the shipped source runs here with stand-ins.
+ const body=readFileSync(new URL('../src/adventure/index.js',import.meta.url),'utf8').match(/object\.on\('dragend',(pointer=>\{[\s\S]*?\n          \})\);/)[1];
+ const run=(wasCanceled,onCancel)=>{
+  const log=[],object={x:700,y:300,setDepth(){return this;},setPosition(x,y){this.x=x;this.y=y;return this;}};
+  new Function('object','log','onCancel',`let dragging=true,held=1,said=0,missSaid=-1,misses=0;const depth=1,home={x:10,y:20},ctx={sound:n=>log.push(n)},miss=()=>log.push('miss'),worldPoint=p=>p,reduced=()=>true,scene={tweens:{add(){}}},onDrop=()=>{log.push('drop');return true;},onMove=(_o,x)=>log.push('move '+x);return ${body}`)(object,log,onCancel)({wasCanceled});
+  return [...log,object.x];
+ };
+ assert.deepEqual(run(true),['move 10',10]);
+ const own=[];assert.deepEqual(run(true,()=>own.push('cancel')),[10]);assert.deepEqual(own,['cancel']);
+ assert.deepEqual(run(false),['drop','place',700]);
 });
 test('2× city tour leaves its answer cards unselected',()=>{
  const h=harness(city,0,0);h.press();h.tick(5000);

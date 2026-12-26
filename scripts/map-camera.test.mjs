@@ -22,6 +22,18 @@ for(const pointerType of ['mouse','touch'])test(`${pointerType} pan moves and ca
  h.handlers.pointercancel(event);assert.equal(h.state().grab,null);assert.equal(h.capture.size,0);
  let stopped=false;h.handlers.click({preventDefault(){},stopPropagation(){stopped=true;}});assert.equal(stopped,true);
 });
+test('a touch drag goes on when the canvas hands the finger over to the map',()=>{
+ const h=wiredHarness(),event={pointerId:5,button:0,clientX:100,clientY:100},canvas={};
+ h.handlers.pointerdown(event);h.handlers.pointermove({...event,clientX:120});h.handlers.lostpointercapture({...event,type:'lostpointercapture',target:canvas});
+ h.handlers.pointermove({...event,clientX:260});assert.deepEqual(h.view,{x:160,y:0});
+});
+test('a palm that slides the map does not swallow the other finger on a button',()=>{
+ const h=wiredHarness(),event={pointerId:2,button:0,clientX:100,clientY:100};let stopped=0;
+ const click=button=>h.handlers.click({target:{closest:()=>button},preventDefault(){},stopPropagation(){stopped++;}});
+ h.handlers.pointerdown(event);h.handlers.pointermove({...event,clientX:160});
+ click({});assert.equal(stopped,0,'the palm is still down');
+ h.handlers.pointerup(event);click({});assert.equal(stopped,1,'its own release opens nothing');
+});
 for(const [enabled,overview]of [[false,false],[true,true]])test(`disabled pan (${enabled}/${overview}) suppresses a drag without moving`,()=>{
  const h=wiredHarness(enabled,overview),event={pointerId:2,button:0,clientX:100,clientY:100};
  h.handlers.pointerdown(event);h.handlers.pointermove({...event,clientX:160});h.handlers.pointerup(event);assert.deepEqual(h.view,{x:0,y:0});

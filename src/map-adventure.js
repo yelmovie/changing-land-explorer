@@ -151,10 +151,12 @@ export function renderMap({arrival,engine,loadEngine}={}){
     if(!world.hasPointerCapture(e.pointerId)){follow=false;syncViewControls();world.setPointerCapture(e.pointerId);world.classList.add('grabbing');page.classList.add('map-dragged');}
     place(grab.ox+dx,grab.oy+dy);
   });
-  const letGo=e=>{if(grab?.id!==e.pointerId)return;grab=null;world.classList.remove('grabbing');if(world.hasPointerCapture(e.pointerId))world.releasePointerCapture(e.pointerId);};
+  // The canvas loses a touch when the map takes it over; that is not the finger letting go (2026-12-27).
+  const letGo=e=>{if(grab?.id!==e.pointerId||e.type==='lostpointercapture'&&e.target!==world)return;grab=null;world.classList.remove('grabbing');if(world.hasPointerCapture(e.pointerId))world.releasePointerCapture(e.pointerId);};
   world.addEventListener('pointerup',letGo);world.addEventListener('pointercancel',letGo);world.addEventListener('lostpointercapture',letGo);
   // 끌기가 끝난 손가락이 장소 누르기로 바뀌지 않게 막는다.
-  world.addEventListener('click',e=>{if(!dragged)return;dragged=false;e.preventDefault();e.stopPropagation();},{capture:true});
+  // While a sliding palm still holds the map, a click on a button is the other finger's tap (2026-12-27).
+  world.addEventListener('click',e=>{if(!dragged||grab&&e.target.closest('button'))return;dragged=false;e.preventDefault();e.stopPropagation();},{capture:true});
   function useFallback(){
     if(closed||mapScene)return;
     fallback=true;clearTimeout(bootTimer);world.classList.add('map-fallback');

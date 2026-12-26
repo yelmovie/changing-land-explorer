@@ -23,7 +23,7 @@ export function prediction(scene,api,{work,zone,actual,open=()=>true,onMark}){
     layer.add([pin,tag]);
   }
   hit.on('pointerup',pointer=>{
-    if(shown||!open(pointer.worldX,pointer.worldY)||globalThis.document?.querySelector('dialog[open]'))return;
+    if(pointer.wasCanceled||shown||!open(pointer.worldX,pointer.worldY)||globalThis.document?.querySelector('dialog[open]'))return;
     const first=!work.predict;
     work.predict={x:Math.round(pointer.worldX),y:Math.round(pointer.worldY)};api.save();paint();
     if(first){api.sound?.('place');onMark?.();}

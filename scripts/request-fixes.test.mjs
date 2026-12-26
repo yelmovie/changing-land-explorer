@@ -50,3 +50,23 @@ test('volcano apparatus preserves native aspect ratios and the mountain fits on 
  assert.ok(my+mh/2>ty-th/2&&my+mh/2<ty+th/2);
  const end=MODEL_FLOW.at(-1);assert.ok(end.x>tx-tw/2&&end.x<tx+tw/2&&end.y>ty-th/2&&end.y<ty+th/2);
 });
+import {bindFingerTaps} from '../src/finger-taps.js';
+const stage=extra=>{const on={};return {addEventListener:(type,fn)=>(on[type]??=[]).push(fn),fire(type,event){const e={button:0,detail:1,timeStamp:0,stopped:false,preventDefault(){},stopImmediatePropagation(){this.stopped=true;},...event};for(const fn of on[type]??[])if(!e.stopped)fn(e);return e;},...extra};};
+
+test('a palm-down tap and a slipped tap each count once, and a resting palm is not a tap',()=>{
+ const win=stage({MouseEvent:class{constructor(type,init){Object.assign(this,{type},init);}}});let clicks=0;
+ const button={isConnected:true,closest:css=>css===':disabled'?null:button,dispatchEvent:e=>{assert.equal(e.detail,1);clicks++;}};
+ bindFingerTaps(win);
+ const press=({first=true,slip=0,ms=80})=>{
+  clicks=0;const finger={pointerId:2,pointerType:'touch',isPrimary:first,target:button,clientY:10};
+  win.fire('pointerdown',{...finger,clientX:10,timeStamp:1000});win.fire('pointerup',{...finger,clientX:10+slip,timeStamp:1000+ms});return clicks;
+ };
+ assert.equal(press({}),0,'the browser sends this click itself');
+ assert.equal(press({first:false}),1);
+ assert.equal(press({slip:14}),1);
+ assert.equal(win.fire('click',{isTrusted:true,timeStamp:1090}).stopped,true,'the browser click after the same release is dropped');
+ assert.equal(win.fire('click',{isTrusted:true,timeStamp:1100}).stopped,false);
+ press({first:false});assert.equal(win.fire('click',{isTrusted:true,detail:0,timeStamp:1090}).stopped,false,'Enter still works');
+ assert.equal(press({slip:40}),0);
+ assert.equal(press({first:false,ms:2000}),0);
+});

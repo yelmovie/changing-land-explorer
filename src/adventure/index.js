@@ -292,7 +292,7 @@ export function mount(ctx) {
       scene.input.on('pointerdown',(p)=>{if(holding(p))return;scene.input.dragDistanceThreshold=slipPx();pressPoint={id:p.id,x:p.x,y:p.y};gestureMoved=false;});
       scene.input.on('pointerup',(p)=>{
         if(document.querySelector('dialog[open]')||(pressPoint&&p.id!==pressPoint.id))return;
-        const moved=gestureMoved||!pressPoint||Math.hypot(p.x-pressPoint.x,p.y-pressPoint.y)>slipPx();
+        const moved=p.wasCanceled||gestureMoved||!pressPoint||Math.hypot(p.x-pressPoint.x,p.y-pressPoint.y)>slipPx();
         if(!moved&&selected&&pressed!==selected){
           const at=scene.cameras.main.getWorldPoint(p.x,p.y);
           const object=selected,config=draggables.get(object),home={x:object.x,y:object.y};clearSelection();
@@ -425,7 +425,7 @@ export function mount(ctx) {
           };
           const resizeHitArea=new ResizeObserver(fitHitArea);
           resizeHitArea.observe(canvas);fitHitArea();sceneCleanups.push(()=>resizeHitArea.disconnect());
-          button.on('pointerup',()=>{if(!selected&&!pressed&&!gestureMoved&&!document.querySelector('dialog[open]'))onPick();});
+          button.on('pointerup',p=>{if(!p.wasCanceled&&!selected&&!pressed&&!gestureMoved&&!document.querySelector('dialog[open]'))onPick();});
           return (done,visible=true)=>{button.setVisible(visible);glyph.setText(done?'✓':String(number));ring.setFillStyle(done?0x38693c:0x164c49,transparent?.45:.94);};
         },
         target(x,y,w,h,label){
@@ -442,7 +442,7 @@ export function mount(ctx) {
           c.add(text);c.setData('learningCard',true);
           return c.setSize(w,height);
         },
-        drag(object,{onDrop,onMove,onStart,onTap,onPick,selectionHint}={}){
+        drag(object,{onDrop,onMove,onStart,onCancel,onTap,onPick,selectionHint}={}){
           let home={x:object.x,y:object.y};
           const depth=object.depth;
           let dragging=false;
@@ -471,6 +471,8 @@ export function mount(ctx) {
           object.on('drag',(pointer,x,y)=>{if(!dragging)return;object.setPosition(x,y);onMove?.(object,x,y,worldPoint(pointer));});
           object.on('dragend',pointer=>{
             if(!dragging)return;dragging=false;held=null;
+            // The system took the finger (a palm, the notification shade): Phaser reports a drop, but nothing was put down. Back it goes.
+            if(pointer.wasCanceled){object.setDepth(depth).setPosition(home.x,home.y);if(onCancel)onCancel();else onMove?.(object,home.x,home.y,home);return;}
             let accepted=false;const before=said;
             try{accepted=onDrop?.(object,object.x,object.y,worldPoint(pointer))===true;}finally{object.setDepth(depth);}
             // A drop the scene answered with a correction counts as a miss for the auto hint.

@@ -262,6 +262,7 @@ export function setup(scene,api){
    };
    api.drag(object,{onDrop:drop,onTap:drop,
     onStart:()=>{dragging=true;paintSlots();},
+    onCancel:()=>{dragging=false;hover=-1;paintSlots();},
     onMove:(_o,x,y,pointer)=>{const next=slotAt(pointer||{x,y});if(next!==hover){hover=next;paintSlots();}},
     selectionHint:'카드를 놓을 사진 아래 빈칸을 눌러 줘.'});
    recordCards.push(card);

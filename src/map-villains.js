@@ -5,7 +5,7 @@ import {MAP_VILLAINS,VILLAIN_HITS,defeatedVillains} from './map-villain-rules.js
 import {createCombat,stepCombat,attackCombat,COMBAT,villainCellSize,riverCombatFrame} from './map-combat-engine.js';
 import {playSound,playCue,playVoice,stopVoice,voiceBusy,voiceWaiting,reactionBusy,cueBusy} from './sound.js';
 // A hit replaces stale approach/hit narration; the newest action is heard while it is visible.
-// Approach chatter may wait briefly for a guide line, but never returns several seconds after the encounter.
+// Approach chatter waits for a guide line only while the hero is still beside the villain; once they part it never returns.
 let villainVoiceTimer=0;
 // The bubble of the line being spoken: while its voice plays the bubble is up (again), until the voice ends (+0.2 s), 8 s at most
 // (the longest exit line is 5.6 s and may start late on slow school Wi-Fi, 2026-12-25).
@@ -18,7 +18,8 @@ function villainVoice(file,el,kind,exit=false){
   villainVoiceTimer=0;
   if(!el.isConnected||document.querySelector('dialog[open]')){line.settled=true;return;}
   if(kind==='hit'||!voiceBusy()&&!voiceWaiting()){line.at=performance.now();line.settled=true;playVoice(file,{reaction:true});return;}
-  if(performance.now()-started<1800)villainVoiceTimer=setTimeout(tick,100);else line.settled=true;
+  // River's walking line is 8.3 s long: while the hero stays beside the villain its line waits for that one instead of being lost (2026-12-27).
+  if(performance.now()-started<(el.classList.contains('in-range')?9500:1800))villainVoiceTimer=setTimeout(tick,100);else line.settled=true;
  };
  // The hit sound itself starts a few frames after the hit, so an exit line waits 400 ms to come 0.3 s after it.
  villainVoiceTimer=setTimeout(tick,exit?400:kind==='hit'?120:350);

@@ -274,7 +274,7 @@ function trace(scene,api){
   scene.input.on('pointerup',p=>{
     if(down&&p.id!==down.id)return;
     drawing=false;
-    if(!w.mouth&&down){const {x,y}=world(p);if(Math.hypot(x-down.x,y-down.y)<25)chooseSource(closest(sources,x,y));}
+    if(!w.mouth&&down&&!p.wasCanceled){const {x,y}=world(p);if(Math.hypot(x-down.x,y-down.y)<25)chooseSource(closest(sources,x,y));}
     down=null;
   });
   scene.input.on('pointerupoutside',p=>{if(down&&p.id!==down.id)return;drawing=false;down=null;});

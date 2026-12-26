@@ -185,6 +185,7 @@ function experiment(scene,api) {
       const band=Math.min(2,Math.floor((x-250)/100));
       if(!finished&&!w.sweeps.includes(band)){w.sweeps.push(band);api.save();}
     },
+    onCancel:()=>stop(),
     onDrop(obj,x,y){
       if(needMark()){api.say(MARK[1]);return false;}
       // Let go on the watering spot, the water keeps running as after a press; pressing the can stops it (2026-12-26).
@@ -245,7 +246,7 @@ function markResults(scene,api) {
   const targets=Object.fromEntries(Object.entries(RIVER_MARKS).map(([id,mark])=>{
     const pos=point(mark),ring=scene.add.graphics();
     const hit=scene.add.circle(pos.x,pos.y,46,0xffffff,0).setInteractive({useHandCursor:true});
-    hit.on('pointerup',pointer=>{if(!(pointer?.getDistance?.()>24))tap(id);});
+    hit.on('pointerup',pointer=>{if(!pointer?.wasCanceled&&!(pointer?.getDistance?.()>24))tap(id);});
     hit.on('pointerover',()=>{hover=id;paintTargets();});hit.on('pointerout',()=>{if(hover===id){hover=null;paintTargets();}});
     return [id,{pos,ring,hit}];
   }));

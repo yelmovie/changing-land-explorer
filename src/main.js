@@ -18,6 +18,7 @@ import {showEvidence,evidenceCard} from './explore-ui.js';
 import {$,$$,icon,escapeHTML} from './ui.js';
 import {loadPhaser} from './engine-loader.js';
 import {rewardSlotsHtml} from './map-rewards.js';
+import {bindFingerTaps} from './finger-taps.js';
 let stopGuideText=()=>{};
 let recoveryNotice='',student,storageReadOnly=false,storageProblem='',storageWarning='',lastRaw=null,conflict=false;
 const plainObject=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -56,6 +57,7 @@ function setAutoplayEnabled(enabled){
 const app=$('#app');
 setSoundEnabled(student.sound);
 document.addEventListener('click',e=>{if(e.target.closest('button:not(:disabled)'))playSound('click');},true);
+bindFingerTaps(window);
 export const state=()=>admin?preview:student;
 export const isAdmin=()=>admin;
 const storageChanged=()=>{try{return localStorage.getItem(SAVE_KEY)!==lastRaw;}catch{return false;}};

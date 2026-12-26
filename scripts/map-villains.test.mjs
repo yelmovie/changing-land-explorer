@@ -86,3 +86,18 @@ test('a hit at the edge of reach keeps its next hit in reach through the cooldow
   assert.equal(attackCombat(g,h,2000+COMBAT.attackCooldown,e.id).remaining,1);
  }
 });
+import {readFileSync} from 'node:fs';
+test('a villain beside River waits for her long line, and one she has left stays quiet',()=>{
+ const body=readFileSync(new URL('../src/map-villains.js',import.meta.url),'utf8').match(/function villainVoice\([\s\S]*?\n\}/)[0];
+ const run=(guideEnds,leavesAt=Infinity)=>{
+  let now=0,due=null;const played=[],el={isConnected:true,classList:{contains:()=>now<leavesAt}};
+  const speak=new Function('performance','setTimeout','clearTimeout','document','voiceBusy','voiceWaiting','playVoice',`let villainVoiceTimer=0,spoken=null;${body};return villainVoice`)
+   ({now:()=>now},(fn,ms)=>{due={fn,at:now+ms};return 1;},()=>{due=null;},{querySelector:()=>null},()=>now<guideEnds,()=>false,()=>played.push(now));
+  speak('villain/river-line0.mp3',el,'near');while(due&&now<20000){const {fn,at}=due;due=null;now=at;fn();}
+  return played;
+ };
+ assert.deepEqual(run(0),[350]);
+ assert.equal(run(8300).length,1,'the line follows an 8.3 s guide line');
+ assert.deepEqual(run(8300,3000),[],'she walked away');
+ assert.deepEqual(run(60000),[],'it does not wait for ever');
+});

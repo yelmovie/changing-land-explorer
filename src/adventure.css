@@ -2,6 +2,8 @@
 :root{--app-height:100dvh;--ink:#283c32;--deep:#254f41;--paper:#fff8e8;--gold:#edc265;--scene-border:#b9995e}
 body{overflow:auto;word-break:keep-all}button{transition:background-color .16s,transform .16s}button:active:enabled{transform:translateY(2px)}[hidden]{display:none!important}
 #app.atlas,#app.adventure{height:var(--app-height);min-height:0;overflow:hidden;display:flex;flex-direction:column;background:#e9eee0}
+/* These screens never scroll: a palm that slides must not start a page pan, which would swallow every later tap (2026-12-27). */
+#app.atlas,#app.adventure{touch-action:pinch-zoom}
 .topbar{height:64px;min-height:64px;padding:6px 20px;background:#fff9eaf7;border-bottom:2px solid #c6b287;box-shadow:0 2px 10px #243c2920}
 .brand-logo{height:55px;width:258px;object-fit:contain;filter:drop-shadow(0 2px 1px #4e4a3630)}.brand strong{font-size:24px}
 .icon-button{width:48px;height:48px;min-width:48px;border-radius:13px;background:#fffaf0;border-color:#c8b995;box-shadow:0 3px 0 #927c4c22}
