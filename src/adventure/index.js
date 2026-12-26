@@ -263,7 +263,10 @@ export function mount(ctx) {
       page.classList.toggle('volcano-observation',ctx.s.id==='volcano'&&ctx.step===1&&phase===0);
       const work=chapter.work[phase]??={};
       const scene=this;
-      scene.input.dragDistanceThreshold=8;
+      // A finger slips 6~14 screen px while tapping (tablet hands, 2026-12-26): up to 14 px it stays a tap and never starts a
+      // drag, measured in screen px because the board is scaled. The tap is answered on pointerup, so no browser click is needed.
+      const slipPx=()=>14*scene.scale.gameSize.width/(scene.game.canvas.getBoundingClientRect().width||scene.scale.gameSize.width);
+      scene.input.dragDistanceThreshold=slipPx();
       let selected=null,pressed=null,pressPoint=null,gestureMoved=false,held=null;
       // Tablets (2026-12-26): a palm or the other hand may already rest on the board, so up to three touches are tracked.
       // A press belongs to the finger that made it; while one finger drags, another finger landing taps, picks and moves nothing.
@@ -286,10 +289,10 @@ export function mount(ctx) {
         }
         ctx.say(draggables.get(object)?.selectionHint||'도착할 곳을 눌러 줘. 손가락으로 끌어도 돼.');ctx.sound('pickup');
       };
-      scene.input.on('pointerdown',(p)=>{if(holding(p))return;pressPoint={id:p.id,x:p.x,y:p.y};gestureMoved=false;});
+      scene.input.on('pointerdown',(p)=>{if(holding(p))return;scene.input.dragDistanceThreshold=slipPx();pressPoint={id:p.id,x:p.x,y:p.y};gestureMoved=false;});
       scene.input.on('pointerup',(p)=>{
         if(document.querySelector('dialog[open]')||(pressPoint&&p.id!==pressPoint.id))return;
-        const moved=gestureMoved||!pressPoint||Math.hypot(p.x-pressPoint.x,p.y-pressPoint.y)>12;
+        const moved=gestureMoved||!pressPoint||Math.hypot(p.x-pressPoint.x,p.y-pressPoint.y)>slipPx();
         if(!moved&&selected&&pressed!==selected){
           const at=scene.cameras.main.getWorldPoint(p.x,p.y);
           const object=selected,config=draggables.get(object),home={x:object.x,y:object.y};clearSelection();
@@ -460,7 +463,10 @@ export function mount(ctx) {
             resizeDragArea.observe(scene.game.canvas);fitDragArea();sceneCleanups.push(()=>resizeDragArea.disconnect());
           }
           object.on('pointerdown',pointer=>{if(!document.querySelector('dialog[open]')&&!holding(pointer))pressed=object;});
-          object.on('dragstart',pointer=>{if(document.querySelector('dialog[open]')||holding(pointer))return;held=pointer.id;scene.tweens.killTweensOf(object);dragging=true;home={x:object.x,y:object.y};clearSelection();gestureMoved=true;ctx.sound('pickup');object.setDepth(200);onStart?.(object);});
+          object.on('dragstart',pointer=>{if(document.querySelector('dialog[open]')||holding(pointer))return;held=pointer.id;scene.tweens.killTweensOf(object);dragging=true;
+            // Phaser takes the grab point where the slip allowance ends; take it where the finger landed so the thing stays under it.
+            {const i=object.input,d=scene.cameras.main.getWorldPoint(pointer.downX,pointer.downY);i.dragStartXGlobal=d.x;i.dragStartYGlobal=d.y;i.dragX=d.x-i.dragStartX;i.dragY=d.y-i.dragStartY;}
+            home={x:object.x,y:object.y};clearSelection();gestureMoved=true;ctx.sound('pickup');object.setDepth(200);onStart?.(object);});
           const worldPoint=pointer=>scene.cameras.main.getWorldPoint(pointer.x,pointer.y);
           object.on('drag',(pointer,x,y)=>{if(!dragging)return;object.setPosition(x,y);onMove?.(object,x,y,worldPoint(pointer));});
           object.on('dragend',pointer=>{

@@ -24,6 +24,16 @@ try{
   await enter(0,2);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[palm]});await page.waitForTimeout(80);
   await tap(MODEL_MOUTH);assert.equal((await work()).mouth,true,'the mouth is found while a palm rests on the board');for(const point of MODEL_FLOW)await tap(point);
   assert.equal((await work()).path,5,'the five dots join while a palm rests on the board');await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(120);assert.equal((await work()).path,5);}
+ // 2026-12-26 slipped tap: a finger that slides 12 screen px while tapping still picks the tray (Android Chrome sends no click
+ // past 8 px, so the game answers on lift); the next tap on the glowing spot places it.
+ {const cdp=await context.newCDPSession(page),box=await page.locator('#activity canvas').boundingBox(),at=({x,y})=>({x:box.x+x*box.width/1200,y:box.y+y*box.height/640});
+  await enter(0,0);const t=at({x:135,y:170}),slid={...t,x:t.x+8.5,y:t.y+8.5};
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,...t}]});await page.waitForTimeout(40);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{id:1,...slid}]});await page.waitForTimeout(40);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(300);
+  const spot=at({x:580,y:492});await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,...spot}]});await page.waitForTimeout(40);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(400);
+  assert.deepEqual((await work()).parts,['tray'],'a tap that slid 12 px picks the tray and the next tap places it');}
  await enter(1,0);for(let i=0;i<4;i++){await page.locator('#volcano-output-choice').click();await choose(i);}assert.equal((await work()).found.length,4);
  for(const phase of [1,2]){await enter(1,phase);await page.locator('#volcano-compare-choice').click();assert.equal(await page.locator('[data-volcano-choice]').evaluateAll(es=>es.some(e=>/^(모형|실제):/.test(e.textContent))),false);await choose(0);await choose(0);assert.equal((await work()).links.length,0);await page.screenshot({path:out+'/compare-'+phase+'.png'});
   // 2026-12-26: the wrong row locks the cards until the picture above the card's column (실제 화산) is pressed again.
