@@ -24,3 +24,22 @@ test('a card is owned only when its villain has taken all three hits, straight f
  assert.deepEqual(ownedRewardCards(normalizeVillains({hits:Object.fromEntries(MAP_VILLAINS.map(v=>[v.id,3]))})),[true,true,true,true,true]);
  for(const broken of [null,undefined,{},{hits:null}])assert.deepEqual(ownedRewardCards(broken),[false,false,false,false,false]);
 });
+
+test('the visible collection confirmation accepts one early tap and keeps later clicks native',async()=>{
+ const {queueCollectionTap}=await import('../src/map-rewards.js');
+ for(const reduced of [false,true]){
+  for(const scenario of ['early','late','detached']){
+   const button=new EventTarget();button.isConnected=true;
+   const click=()=>button.dispatchEvent(new Event('click'));button.click=click;
+   let fire,confirmed=0;
+   queueCollectionTap(button,reduced,(callback,ms)=>{fire=callback;assert.equal(ms,reduced?100:700);});
+   if(scenario!=='late'){click();click();}
+   await Promise.resolve();
+   button.addEventListener('click',()=>{confirmed++;});
+   if(scenario==='detached')button.isConnected=false;
+   fire();
+   assert.equal(confirmed,scenario==='early'?1:0);
+   if(scenario==='late'){click();assert.equal(confirmed,1);}
+  }
+ }
+});

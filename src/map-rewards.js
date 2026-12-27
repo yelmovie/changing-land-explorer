@@ -10,6 +10,18 @@ export const ownedRewardCards=progress=>REWARD_CARDS.map(({id})=>progress?.hits?
 // reward-cards.js sound names -> sound.js effect names.
 const SOUNDS={whoosh:'card-whoosh',reveal:'card-reveal',epic:'card-epic',slot:'card-slot',complete:'card-complete'};
 let cue=()=>{};
+// The shared collection screen shows its button before it listens for clicks.
+// Match celebrate()'s intro and schedule after its own timer. Keep one early
+// confirmation on this button only, never on an album or a later screen.
+export function queueCollectionTap(button,reduced,schedule=setTimeout){
+ let pending=false;
+ const remember=event=>{pending=true;event.stopImmediatePropagation();};
+ button.addEventListener('click',remember,{capture:true});
+ queueMicrotask(()=>schedule(()=>{
+  button.removeEventListener('click',remember,{capture:true});
+  if(pending&&button.isConnected)button.click();
+ },reduced?100:700));
+}
 // Built on first use: the build script and tests load this module without a browser.
 let instance;
 function rewards(){
@@ -21,7 +33,14 @@ function rewards(){
   colors:['#f3cb6c','#ffe19b','#338b9c','#c86b42','#246b58','#ffffff'],
   // The mountain of the app icon (index.html).
   emblem:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 37L21 10l8 14 6-8 9 21z" fill="#f4d47b" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg>',
-  sound:name=>cue(SOUNDS[name]),
+  sound:name=>{
+   // 'complete' is emitted when the collection appears, even with sound off.
+   if(name==='complete'){
+    const ok=document.querySelector('.rc-layer.is-complete .rc-take');
+    if(ok)queueCollectionTap(ok,matchMedia('(prefers-reduced-motion: reduce)').matches);
+   }
+   cue(SOUNDS[name]);
+  },
   inertRoot:()=>document.querySelector('#app'),
  });
 }

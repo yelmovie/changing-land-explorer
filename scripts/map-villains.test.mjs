@@ -101,3 +101,29 @@ test('a villain beside River waits for her long line, and one she has left stays
  assert.deepEqual(run(8300,3000),[],'she walked away');
  assert.deepEqual(run(60000),[],'it does not wait for ever');
 });
+
+test('exit waits for the last syllable and 200 ms, with no extra wait for an unplayed clip',()=>{
+ const source=readFileSync(new URL('../src/map-villains.js',import.meta.url),'utf8');
+ const start=source.indexOf('function villainVoice('),end=source.indexOf('function dropLine(');
+ assert.ok(start>=0&&end>start);
+ const make=new Function('performance','setTimeout','clearTimeout','document','reactionBusy','playVoice',
+  `let villainVoiceTimer=0,spoken=null;${source.slice(start,end)};return {villainVoice,lineOver}`);
+ const setup=()=>{
+  let now=0,busy=false,timer,notify;
+  const {villainVoice,lineOver}=make({now:()=>now},(fn,ms)=>{timer={fn,ms};return 1;},()=>{},
+   {querySelector:()=>null},()=>busy,(_,opts)=>{notify=opts.onState;});
+  const line=villainVoice('villain/river-finish.mp3',{isConnected:true},'hit',true);
+  assert.equal(lineOver(line,399),false);
+  assert.equal(timer.ms,400);now=400;timer.fn();
+  return {state(at,playing){now=at;busy=playing;notify?.(playing);},ready:at=>lineOver(line,at)};
+ };
+ const normal=setup();
+ normal.state(450,true);assert.equal(normal.ready(2700),false);
+ normal.state(3000,false);assert.equal(normal.ready(3001),false);
+ assert.equal(normal.ready(3199),false);assert.equal(normal.ready(3200),true);
+ const slow=setup();
+ slow.state(1100,true);slow.state(1600,false);slow.state(1800,true);
+ assert.equal(slow.ready(6200),false);
+ slow.state(6700,false);assert.equal(slow.ready(6899),false);assert.equal(slow.ready(6900),true);
+ const silent=setup();silent.state(400,false);assert.equal(silent.ready(400),true);
+});

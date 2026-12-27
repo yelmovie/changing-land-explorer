@@ -17,7 +17,16 @@ function villainVoice(file,el,kind,exit=false){
  const tick=()=>{
   villainVoiceTimer=0;
   if(!el.isConnected||document.querySelector('dialog[open]')){line.settled=true;return;}
-  if(kind==='hit'||!voiceBusy()&&!voiceWaiting()){line.at=performance.now();line.settled=true;playVoice(file,{reaction:true});return;}
+  if(kind==='hit'||!voiceBusy()&&!voiceWaiting()){
+   line.at=performance.now();line.settled=true;
+   // Start the exit hold at the end of playback, not at the last animation frame.
+   // A muted or failed clip never starts, so its card keeps the existing timing.
+   playVoice(file,{reaction:true,onState:exit?playing=>{
+    if(line.playing&&!playing)line.until=performance.now()+200;
+    line.playing=playing;
+   }:undefined});
+   return;
+  }
   // River's walking line is 8.3 s long: while the hero stays beside the villain its line waits for that one instead of being lost (2026-12-27).
   if(performance.now()-started<(el.classList.contains('in-range')?9500:1800))villainVoiceTimer=setTimeout(tick,100);else line.settled=true;
  };
@@ -26,7 +35,7 @@ function villainVoice(file,el,kind,exit=false){
  return line;
 }
 // True once that line is over: it was spoken to the end, replaced by a later villain line, or will not be spoken at all.
-const lineOver=line=>(line!==spoken||line.settled)&&!reactionBusy();
+const lineOver=(line,now)=>(line!==spoken||line.settled&&!line.playing&&now>=line.until)&&!reactionBusy();
 // A line still waiting for its turn when its card opens is dropped, so it never starts over the card.
 function dropLine(line){if(line===spoken&&!line.settled){clearTimeout(villainVoiceTimer);villainVoiceTimer=0;line.settled=true;}}
 function lineSpoken(el,kind,now){
@@ -207,7 +216,7 @@ export function mountMapVillains({world,page,hand,state,save,reveal,go,getHero,h
  function paint(now){
   // The card opens before canTalk is read below, so the finale waits until the card is closed.
   const due=cardsDue[0];
-  if(due&&!due.departAt&&now>=due.at&&(lineOver(due.line)||now>=due.cap)){
+  if(due&&!due.departAt&&now>=due.at&&(lineOver(due.line,now)||now>=due.cap)){
    dropLine(due.line);if(now>=due.cap&&due.line===spoken&&reactionBusy())stopVoice();
    due.departAt=now;game.enemies.find(e=>e.id===due.id).departAt=now;foes.get(due.id).dataset.lineUntil='0';cue('villain-exit');
   }
@@ -225,7 +234,7 @@ export function mountMapVillains({world,page,hand,state,save,reveal,go,getHero,h
   if(now>flashUntil)wave.classList.remove('strike');
   let nearby=0;const canTalk=available();const nearest=canAct()&&h?game.enemies.filter(e=>game.progress.hits[e.id]<VILLAIN_HITS&&inRange(e)).sort((a,b)=>Math.hypot(h.x-a.x,h.y-a.y)-Math.hypot(h.x-b.x,h.y-b.y))[0]:null;
   for(const enemy of game.enemies){
-   const el=foes.get(enemy.id),remaining=VILLAIN_HITS-game.progress.hits[enemy.id],departing=!remaining&&(enemy.deadAt===-Infinity||enemy.departAt!==undefined),speaking=!departing&&(now<Number(el.dataset.lineUntil||0)||lineSpoken(el,'hit',now)),gone=!remaining&&(enemy.deadAt===-Infinity||departing&&now-enemy.departAt>=(reduced?120:550)),near=remaining>0&&inRange(enemy),frame=!remaining&&!departing?4:reduced&&enemy.frame<3?0:enemy.frame;
+   const el=foes.get(enemy.id),remaining=VILLAIN_HITS-game.progress.hits[enemy.id],departing=!remaining&&(enemy.deadAt===-Infinity||enemy.departAt!==undefined),speaking=!departing&&(!remaining||now<Number(el.dataset.lineUntil||0)||lineSpoken(el,'hit',now)),gone=!remaining&&(enemy.deadAt===-Infinity||departing&&now-enemy.departAt>=(reduced?120:550)),near=remaining>0&&inRange(enemy),frame=!remaining&&!departing?4:reduced&&enemy.frame<3?0:enemy.frame;
    if(near)nearby++;el.hidden=gone;el.disabled=!remaining;el.classList.toggle('villain-departed',gone);el.dataset.remaining=String(remaining);el.dataset.frame=String(frame);el.style.left=enemy.x/12+'%';el.style.top=enemy.y/6.75+'%';el.style.zIndex=String(Math.round(enemy.y));el.style.setProperty('--facing',enemy.facing||1);
    setFrame(el.querySelector('.villain-art'),frame);el.querySelector('.villain-hp').textContent='●'.repeat(remaining)+'○'.repeat(VILLAIN_HITS-remaining);
    const line=el.querySelector('.villain-line');
