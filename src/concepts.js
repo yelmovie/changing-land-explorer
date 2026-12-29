@@ -84,7 +84,10 @@ export function showConcept(ctx, onContinue, {replay = false} = {}) {
     video.addEventListener('playing', () => film(true));
     video.addEventListener('pause', () => { if (!held) film(false); });
     pause.onclick = () => { held = false; video.pause(); film(false); };
-    const end = () => { film(false); reachedEnd = true; play.hidden = true; update(); if (!voiceBusy() && spoken === concept.cues.length - 1) speak(concept.cues.length); };
+    const advance=$('#concept-continue',dialog),label=advance.innerHTML;
+    advance.textContent='건너뛰기';
+    video.addEventListener('play',()=>{advance.textContent='건너뛰기';});
+    const end = () => { advance.innerHTML=label;film(false); reachedEnd = true; play.hidden = true; update(); if (!voiceBusy() && spoken === concept.cues.length - 1) speak(concept.cues.length); };
     const start = () => { if(unavailable)return;stopSounds(); reachedEnd = false; spoken = -1; held = false; play.hidden = true; video.currentTime = 0; video.play().catch(() => { if(!unavailable)play.hidden = false; }); };
     cleanup = () => { releaseFocus();releaseMusic();video.pause(); video.removeAttribute('src'); video.querySelectorAll('source').forEach(s=>s.removeAttribute('src')); video.load(); document.removeEventListener('visibilitychange', visibility); };
     const visibility = () => { if (document.hidden) video.pause(); else if (!reachedEnd&&!unavailable) play.hidden = false; };
@@ -101,7 +104,7 @@ export function showConcept(ctx, onContinue, {replay = false} = {}) {
     // Closing never advances a learner. The saved activity remains complete.
     dialog.addEventListener('close', () => { cleanup(); });
     update();
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) start();
+    if (!replay || !matchMedia('(prefers-reduced-motion: reduce)').matches) start();
     const terms={river:['침식','운반','퇴적','상류','하류'],volcano:['붉은 물','손잡이','모형','마그마','용암','화산재','기체'],rocks:['현무암','화강암','알갱이','화성암'],city:['화산재','오랜 시간','안전'],safety:['흔들릴 때','머리','흔들림이 멈춘','흔들림이 멈추면','선생님','계단','대피']}[ctx.s.id];
     const labels=ctx.s.id==='river'&&ctx.step===0?['침식 · 깎임','운반 · 이동','퇴적 · 쌓임']:concept.labels;
     releaseFocus=bindConceptFocus(dialog,video,{steps:labels.map((term,i)=>({at:CONCEPT_CUES[i],term})),terms,caption,anchor:$('.concept-reading',dialog)});

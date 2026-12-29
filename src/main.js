@@ -149,11 +149,11 @@ function settings(){
    ${info('help','학생용 가이드',SETTINGS_CONTENT.student)}
    ${info('teacher-help','교사용 가이드',SETTINGS_CONTENT.teacher+learningGuideHTML())}
    ${info('credits-open','이미지·소리·저작권 고지',SETTINGS_CONTENT.credits)}
-  <section class="science-settings-teacher" aria-label="교사 시연">
+  <details class="science-settings-teacher"><summary>교사용 도구</summary>
    <label class="setting-row">교사용 전체 해금 <input id="admin-setting" type="checkbox" role="switch" ${admin?'checked':''}></label>
    <p class="settings-note">모든 활동·엔딩·인증서를 살펴보는 수업 시연 기능이에요. 시연 중 답과 보상은 학생 기록에 저장되지 않아요. 끄면 원래 진행으로 돌아와요.</p>
    <label class="setting-row">자동 재생 버튼 표시 <input id="autoplay-setting" type="checkbox" role="switch" ${autoplayEnabled?'checked':''}></label>
-  </section>
+  </details>
   ${storageProblem?`<p class="settings-status danger-note" role="status">${escapeHTML(storageProblem)}</p>`:''}
   ${recoveryNotice?`<p class="settings-note" role="status">${escapeHTML(recoveryNotice)}</p>`:''}
  `,(d,close)=>{
